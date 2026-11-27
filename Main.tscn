@@ -1,5 +1,7 @@
 [gd_scene format=3 uid="uid://bisy6t3ifpakp"]
 
+[ext_resource type="Script" uid="uid://bv185q3ojwvex" path="res://Scripts/camera_controller.gd" id="1_glv2v"]
+
 [sub_resource type="Gradient" id="Gradient_rxg2q"]
 colors = PackedColorArray(0.48235294, 0.48235294, 0.48235294, 1, 1, 1, 1, 1)
 
@@ -16,11 +18,20 @@ gradient = SubResource("Gradient_glv2v")
 fill_from = Vector2(0, 1)
 fill_to = Vector2(0, 0)
 
+[sub_resource type="ProceduralSkyMaterial" id="ProceduralSkyMaterial_cm0pq"]
+
+[sub_resource type="Sky" id="Sky_uu6xs"]
+sky_material = SubResource("ProceduralSkyMaterial_cm0pq")
+
 [sub_resource type="Environment" id="Environment_s2q7c"]
+background_mode = 2
+sky = SubResource("Sky_uu6xs")
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_s2q7c"]
 
 [sub_resource type="Compositor" id="Compositor_8mtv7"]
+
+[sub_resource type="BoxMesh" id="BoxMesh_s2q7c"]
 
 [node name="Node3D" type="Node3D" unique_id=1409643820]
 
@@ -142,5 +153,11 @@ environment = SubResource("Environment_s2q7c")
 camera_attributes = SubResource("CameraAttributesPractical_s2q7c")
 compositor = SubResource("Compositor_8mtv7")
 
-[node name="Camera3D" type="Camera3D" parent="." unique_id=2006857935]
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2006857935 node_paths=PackedStringArray("look_area")]
 current = true
+script = ExtResource("1_glv2v")
+look_area = NodePath("../CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Spacer")
+
+[node name="CSGMesh3D" type="CSGMesh3D" parent="." unique_id=20792437]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+mesh = SubResource("BoxMesh_s2q7c")
