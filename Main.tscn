@@ -1,0 +1,146 @@
+[gd_scene format=3 uid="uid://bisy6t3ifpakp"]
+
+[sub_resource type="Gradient" id="Gradient_rxg2q"]
+colors = PackedColorArray(0.48235294, 0.48235294, 0.48235294, 1, 1, 1, 1, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_gaoe1"]
+gradient = SubResource("Gradient_rxg2q")
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
+[sub_resource type="Gradient" id="Gradient_glv2v"]
+colors = PackedColorArray(0.48235294, 0.48235294, 0.48235294, 1, 0.73300546, 0.7330054, 0.7330054, 1)
+
+[sub_resource type="GradientTexture2D" id="GradientTexture2D_uu6xs"]
+gradient = SubResource("Gradient_glv2v")
+fill_from = Vector2(0, 1)
+fill_to = Vector2(0, 0)
+
+[sub_resource type="Environment" id="Environment_s2q7c"]
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_s2q7c"]
+
+[sub_resource type="Compositor" id="Compositor_8mtv7"]
+
+[node name="Node3D" type="Node3D" unique_id=1409643820]
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=1286551818]
+
+[node name="UI Container" type="Control" parent="CanvasLayer" unique_id=703330482]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBoxContainer" type="VBoxContainer" parent="CanvasLayer/UI Container" unique_id=1515449353]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="Top Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=1775349386]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="TextureRect" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel" unique_id=593586299]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradientTexture2D_gaoe1")
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=1568040765]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 0
+
+[node name="Left Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer" unique_id=1439085923]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+
+[node name="Texture Container" type="VBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Left Panel" unique_id=1022947319]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="TextureRect" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Left Panel/Texture Container" unique_id=1426067307]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_vertical = 3
+texture = SubResource("GradientTexture2D_uu6xs")
+flip_v = true
+
+[node name="TextureRect2" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Left Panel/Texture Container" unique_id=1745240523]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_vertical = 3
+texture = SubResource("GradientTexture2D_uu6xs")
+
+[node name="Spacer" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer" unique_id=467932446]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="Right Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer" unique_id=526404856]
+custom_minimum_size = Vector2(300, 0)
+layout_mode = 2
+
+[node name="Texture Container" type="VBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Right Panel" unique_id=434213268]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 0
+
+[node name="TextureRect" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Right Panel/Texture Container" unique_id=195739493]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_vertical = 3
+texture = SubResource("GradientTexture2D_uu6xs")
+flip_v = true
+
+[node name="TextureRect2" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Right Panel/Texture Container" unique_id=605542570]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+size_flags_vertical = 3
+texture = SubResource("GradientTexture2D_uu6xs")
+
+[node name="Bottom Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=523548827]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 2
+
+[node name="TextureRect" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel" unique_id=1707551404]
+custom_minimum_size = Vector2(0, 100)
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+texture = SubResource("GradientTexture2D_gaoe1")
+flip_v = true
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="." unique_id=221996026]
+environment = SubResource("Environment_s2q7c")
+camera_attributes = SubResource("CameraAttributesPractical_s2q7c")
+compositor = SubResource("Compositor_8mtv7")
+
+[node name="Camera3D" type="Camera3D" parent="." unique_id=2006857935]
+current = true
