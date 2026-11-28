@@ -19,6 +19,9 @@ extends Camera3D
 var _looking: bool = false
 var _yaw: float = 0.0
 var _pitch: float = 0.0
+var _saved_mouse_pos: Vector2 = Vector2.ZERO
+var _warp_target: Vector2 = Vector2.ZERO
+var _correction_frames: int = 0
 
 
 func _ready() -> void:
@@ -48,6 +51,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	_correct_cursor_drift()
+
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var direction := global_transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)
 
@@ -66,6 +71,20 @@ func _process(delta: float) -> void:
 	global_position += direction.normalized() * speed * delta
 
 
+## Some Linux setups (notably Wayland/XWayland) land the cursor a few pixels off after
+## warp_mouse. Measure the error once and compensate so the cursor doesn't drift.
+func _correct_cursor_drift() -> void:
+	if _correction_frames <= 0:
+		return
+	_correction_frames -= 1
+	if _correction_frames > 0:
+		return
+	var error := _saved_mouse_pos - get_viewport().get_mouse_position()
+	if error.length() >= 1.0:
+		_warp_target += error
+		Input.warp_mouse(_warp_target)
+
+
 func _is_over_look_area(screen_pos: Vector2) -> bool:
 	if look_area == null:
 		return true
@@ -73,8 +92,17 @@ func _is_over_look_area(screen_pos: Vector2) -> bool:
 
 
 func _set_looking(value: bool) -> void:
+	if value == _looking:
+		return
 	_looking = value
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if value else Input.MOUSE_MODE_VISIBLE
+	if value:
+		_saved_mouse_pos = get_viewport().get_mouse_position()
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_warp_target = _saved_mouse_pos
+		Input.warp_mouse(_warp_target)
+		_correction_frames = 2  # Check where the cursor really landed in a couple of frames.
 
 
 func _notification(what: int) -> void:
