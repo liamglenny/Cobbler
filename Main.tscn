@@ -1,10 +1,15 @@
 [gd_scene format=3 uid="uid://bisy6t3ifpakp"]
 
 [ext_resource type="Script" uid="uid://bv185q3ojwvex" path="res://Scripts/camera_controller.gd" id="1_glv2v"]
-[ext_resource type="Texture2D" uid="uid://cyirn0lhnt1uy" path="res://Textures/control_bar_1.png" id="1_uu6xs"]
+[ext_resource type="Texture2D" uid="uid://cyirn0lhnt1uy" path="res://UI Textures/control_bar_1.png" id="1_uu6xs"]
 [ext_resource type="ButtonGroup" uid="uid://dr11ivdso03s6" path="res://Extras/tab_button_group.tres" id="2_fos0i"]
-[ext_resource type="Texture2D" uid="uid://cd4rv2bv08vi3" path="res://Textures/control_bar_2.png" id="2_r0du0"]
+[ext_resource type="ButtonGroup" uid="uid://b4bn3dr1srljw" path="res://Extras/tool_button_group.tres" id="2_lgr22"]
+[ext_resource type="Texture2D" uid="uid://cd4rv2bv08vi3" path="res://UI Textures/control_bar_2.png" id="2_r0du0"]
+[ext_resource type="Script" uid="uid://b31au65pik448" path="res://Scripts/tool_buttons.gd" id="2_trn2v"]
 [ext_resource type="Script" uid="uid://cqq4gknl7fbth" path="res://Scripts/tab_buttons.gd" id="3_cm0pq"]
+[ext_resource type="Script" uid="uid://cnstr5cc1da5k" path="res://Scripts/spawn_primitive.gd" id="4_trn2v"]
+[ext_resource type="Material" uid="uid://btpv5euqk1jnh" path="res://Materials/purple_material.tres" id="9_03owx"]
+[ext_resource type="Script" uid="uid://b3dfd6awq3ja5" path="res://Scripts/editable_object.gd" id="10_wkp8b"]
 
 [sub_resource type="Gradient" id="Gradient_rxg2q"]
 colors = PackedColorArray(0.48235294, 0.48235294, 0.48235294, 1, 1, 1, 1, 1)
@@ -38,6 +43,7 @@ sky = SubResource("Sky_uu6xs")
 [sub_resource type="Compositor" id="Compositor_8mtv7"]
 
 [sub_resource type="BoxMesh" id="BoxMesh_s2q7c"]
+material = ExtResource("9_03owx")
 
 [node name="Node3D" type="Node3D" unique_id=1409643820]
 
@@ -89,7 +95,7 @@ texture = ExtResource("1_uu6xs")
 expand_mode = 3
 stretch_mode = 4
 
-[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1" unique_id=1487445578]
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1" unique_id=1030872639]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -101,39 +107,39 @@ theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 40
 theme_override_constants/margin_bottom = 22
 
-[node name="Tab Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer" unique_id=1532773914 node_paths=PackedStringArray("tab_container")]
+[node name="Tool Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer" unique_id=1091110953]
 layout_mode = 2
 theme_override_constants/separation = 10
-script = ExtResource("3_cm0pq")
-tab_button_group = ExtResource("2_fos0i")
-tab_container = NodePath("../../../Control Bar 2/TabContainer")
+script = ExtResource("2_trn2v")
+button_group = ExtResource("2_lgr22")
 
-[node name="Model Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tab Button Container" unique_id=1138782491]
+[node name="Move Tool Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tool Button Container" unique_id=1564505692]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 toggle_mode = true
 button_pressed = true
-button_group = ExtResource("2_fos0i")
-text = "Model"
+button_group = ExtResource("2_lgr22")
+text = "Move"
 clip_text = true
 
-[node name="Texture Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tab Button Container" unique_id=903518118]
+[node name="Rotate Tool Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tool Button Container" unique_id=1260342118]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 toggle_mode = true
-button_group = ExtResource("2_fos0i")
-text = "Texture"
+button_group = ExtResource("2_lgr22")
+text = "Rotate"
 clip_text = true
 
-[node name="View Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tab Button Container" unique_id=958780564]
+[node name="Scale Tool Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 1/MarginContainer/Tool Button Container" unique_id=2044371309]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
 toggle_mode = true
-button_group = ExtResource("2_fos0i")
-text = "View"
+button_group = ExtResource("2_lgr22")
+text = "Scale
+"
 clip_text = true
 
 [node name="Control Bar 2" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer" unique_id=1339621734]
@@ -157,11 +163,31 @@ tabs_visible = false
 layout_mode = 2
 metadata/_tab_index = 0
 
-[node name="ColorRect" type="ColorRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 2/TabContainer/Model Tab" unique_id=2065945066]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
-color = Color(1, 1, 0, 1)
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 2/TabContainer/Model Tab" unique_id=1397607990]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 22
+
+[node name="Tab Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 2/TabContainer/Model Tab/MarginContainer" unique_id=1115371874]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Spawn Primitive" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 2/TabContainer/Model Tab/MarginContainer/Tab Button Container" unique_id=528261608 node_paths=PackedStringArray("spawn_parent", "viewport_panel")]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Spawn Primitive"
+clip_text = true
+script = ExtResource("4_trn2v")
+spawn_parent = NodePath("../../../../../../../../../../../Object Container")
+viewport_panel = NodePath("../../../../../../../../HBoxContainer/Viewport")
 
 [node name="Texture Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 2/TabContainer" unique_id=338656636]
 visible = false
@@ -190,6 +216,53 @@ layout_mode = 2
 texture = ExtResource("1_uu6xs")
 expand_mode = 3
 stretch_mode = 4
+
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 3" unique_id=1487445578]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 22
+
+[node name="Tab Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 3/MarginContainer" unique_id=1532773914 node_paths=PackedStringArray("tab_container")]
+layout_mode = 2
+theme_override_constants/separation = 10
+script = ExtResource("3_cm0pq")
+tab_button_group = ExtResource("2_fos0i")
+tab_container = NodePath("../../../Control Bar 2/TabContainer")
+
+[node name="Model Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 3/MarginContainer/Tab Button Container" unique_id=1138782491]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_pressed = true
+button_group = ExtResource("2_fos0i")
+text = "Model"
+clip_text = true
+
+[node name="Texture Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 3/MarginContainer/Tab Button Container" unique_id=903518118]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_group = ExtResource("2_fos0i")
+text = "Texture"
+clip_text = true
+
+[node name="View Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/HBoxContainer/Control Bar 3/MarginContainer/Tab Button Container" unique_id=958780564]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+toggle_mode = true
+button_group = ExtResource("2_fos0i")
+text = "View"
+clip_text = true
 
 [node name="HBoxContainer" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=1568040765]
 layout_mode = 2
@@ -221,7 +294,7 @@ layout_mode = 2
 size_flags_vertical = 3
 texture = SubResource("GradientTexture2D_uu6xs")
 
-[node name="Spacer" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer" unique_id=467932446]
+[node name="Viewport" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/HBoxContainer" unique_id=467932446]
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
@@ -271,10 +344,14 @@ camera_attributes = SubResource("CameraAttributesPractical_s2q7c")
 compositor = SubResource("Compositor_8mtv7")
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2006857935 node_paths=PackedStringArray("look_area")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
 current = true
 script = ExtResource("1_glv2v")
-look_area = NodePath("../CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Spacer")
+look_area = NodePath("../CanvasLayer/UI Container/VBoxContainer/HBoxContainer/Viewport")
 
-[node name="CSGMesh3D" type="CSGMesh3D" parent="." unique_id=20792437]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -5)
+[node name="Object Container" type="Node3D" parent="." unique_id=1020537359]
+
+[node name="Baseplate" type="MeshInstance3D" parent="Object Container" unique_id=1207977222]
+transform = Transform3D(10, 0, 0, 0, 0.5, 0, 0, 0, 10, 0, -0.25, 0)
 mesh = SubResource("BoxMesh_s2q7c")
+script = ExtResource("10_wkp8b")
