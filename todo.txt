@@ -1,15 +1,9 @@
 KNOWN BUGS:
 	Scrolling the properties menu changes movement speed
-	
-	Properties panel UI does not fit in scroll container, text is white on white background
-	
+		
 REQUIRED FEATURES:
 	undo, copy, paste, delete
 	
 	visual movement speed indicator
 	
 	move grid step information from properties to top bar
-	
-	option for objects to illuminate light
-	
-	more shapes

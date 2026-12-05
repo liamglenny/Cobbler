@@ -1,13 +1,24 @@
 extends ScrollContainer
 ## Properties panel for the selected EditableObject. Put this script on a ScrollContainer;
-## the whole interface is built in code, so there is nothing else to set up.
+## the whole interface is built in code, and it resizes to fit the ScrollContainer's width.
 ##
 ## Keep this panel OUTSIDE the panel assigned to EditableObject.viewport_control, otherwise
 ## clicks on it would count as clicks on the 3D view.
 
 ## Folders scanned for materials (see material_library.gd).
-@export var material_folders: Array[String] = ["res://materials"]
-@export var label_width: float = 105.0
+@export var material_folders: Array[String] = ["res://Materials"]
+## How much of each row's width the text label takes; the control gets the rest.
+@export_range(0.1, 0.7, 0.05) var label_fraction: float = 0.4
+## Font size for the whole panel (including its drop-down menus). 0 = use the project's default.
+## Can be changed at runtime, e.g. panel.font_size = 18.
+@export_range(0, 72, 1, "or_greater") var font_size: int = 12:
+	set(value):
+		font_size = maxi(value, 0)
+		_apply_font_size()
+## Text colours, chosen to be readable on a white background.
+@export var text_colour: Color = Color(0.13, 0.14, 0.17)
+@export var heading_colour: Color = Color(0.1, 0.32, 0.75)
+@export var separator_colour: Color = Color(0.75, 0.77, 0.82)
 ## Swatches shown at the bottom of every colour picker.
 @export var colour_presets: Array[Color] = [
 	Color.WHITE, Color(0.78, 0.78, 0.78), Color(0.5, 0.5, 0.5), Color(0.2, 0.2, 0.2), Color.BLACK,
@@ -27,7 +38,7 @@ var _content: VBoxContainer
 var _name_edit: LineEdit
 var _visible_check: CheckBox
 var _shape_option: OptionButton
-var _shadow_option: OptionButton
+var _shadow_check: CheckBox
 
 # Transform
 var _position_spins: Array[SpinBox] = []
@@ -38,7 +49,7 @@ var _size_spins: Array[SpinBox] = []
 var _material_label: Label
 var _category_option: OptionButton
 var _search_edit: LineEdit
-var _material_list: ItemList
+var _material_option: OptionButton
 var _material_note: Label
 var _material_props: VBoxContainer
 var _colour_button: ColorPickerButton
@@ -53,6 +64,7 @@ var _world_tiling_check: CheckBox
 
 
 func _ready() -> void:
+	_apply_font_size()
 	MaterialLibrary.folders = material_folders
 	MaterialLibrary.reload()
 	_build_ui()
@@ -72,6 +84,13 @@ func _process(_delta: float) -> void:
 		_refresh_transform()
 		_refresh_name(false)
 		_refreshing = false
+
+
+## Uses a Theme on this node, so every control inside the panel follows the size.
+func _apply_font_size() -> void:
+	if theme == null:
+		theme = Theme.new()
+	theme.default_font_size = font_size if font_size > 0 else -1
 
 
 func _set_target(new_target: EditableObject) -> void:
@@ -96,8 +115,7 @@ func _build_ui() -> void:
 	root.add_theme_constant_override("separation", 6)
 	add_child(root)
 
-	_empty_label = Label.new()
-	_empty_label.text = "Select an object to edit its properties."
+	_empty_label = _make_label("Select an object to edit its properties.")
 	_empty_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	root.add_child(_empty_label)
 
@@ -119,20 +137,17 @@ func _build_object_section(parent: Control) -> void:
 	_name_edit.focus_exited.connect(func(): _apply_name(_name_edit.text))
 	_add_row(box, "Name", _name_edit)
 
-	_shape_option = OptionButton.new()
+	_shape_option = _make_option_button()
 	for shape_name in ["Cube", "Sphere", "Cylinder", "Cone", "Custom"]:
 		_shape_option.add_item(shape_name)
 	_shape_option.item_selected.connect(_apply_shape)
 	_add_row(box, "Shape", _shape_option)
 
-	_shadow_option = OptionButton.new()
-	for shadow_name in ["Off", "On", "Double-sided", "Shadows only"]:
-		_shadow_option.add_item(shadow_name)
-	_shadow_option.item_selected.connect(_apply_shadow)
-	_add_row(box, "Cast shadows", _shadow_option)
+	_shadow_check = _make_check("Cast shadows")
+	_shadow_check.toggled.connect(_apply_shadow)
+	box.add_child(_shadow_check)
 
-	_visible_check = CheckBox.new()
-	_visible_check.text = "Visible"
+	_visible_check = _make_check("Visible")
 	_visible_check.toggled.connect(_apply_visible)
 	box.add_child(_visible_check)
 
@@ -140,11 +155,13 @@ func _build_object_section(parent: Control) -> void:
 	box.add_child(buttons)
 	var duplicate_button := Button.new()
 	duplicate_button.text = "Duplicate"
+	duplicate_button.clip_text = true
 	duplicate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	duplicate_button.pressed.connect(_duplicate_target)
 	buttons.add_child(duplicate_button)
 	var delete_button := Button.new()
 	delete_button.text = "Delete"
+	delete_button.clip_text = true
 	delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	delete_button.pressed.connect(_delete_target)
 	buttons.add_child(delete_button)
@@ -160,7 +177,7 @@ func _build_transform_section(parent: Control) -> void:
 func _build_material_section(parent: Control) -> void:
 	var box := _add_section(parent, "Material")
 
-	_material_label = Label.new()
+	_material_label = _make_label()
 	_material_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_material_label)
 
@@ -172,30 +189,30 @@ func _build_material_section(parent: Control) -> void:
 
 	var filter_row := HBoxContainer.new()
 	box.add_child(filter_row)
-	_category_option = OptionButton.new()
+	_category_option = _make_option_button()
 	_category_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_category_option.item_selected.connect(func(_index: int): _rebuild_library_list())
 	filter_row.add_child(_category_option)
 	var reload_button := Button.new()
 	reload_button.text = "Reload"
+	reload_button.clip_text = true
 	reload_button.tooltip_text = "Rescan the material folders for new files"
 	reload_button.pressed.connect(_reload_library)
 	filter_row.add_child(reload_button)
 
-	_material_list = ItemList.new()
-	_material_list.custom_minimum_size = Vector2(0, 180)
-	_material_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_material_list.allow_reselect = true  # Clicking the current material again resets it.
-	_material_list.item_selected.connect(_on_library_item_selected)
-	box.add_child(_material_list)
+	_material_option = _make_option_button()
+	_material_option.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_material_option.item_selected.connect(_on_library_item_selected)
+	box.add_child(_material_option)
 
 	var clear_button := Button.new()
-	clear_button.text = "Clear material (use mesh default)"
+	clear_button.text = "Clear material"
+	clear_button.clip_text = true
+	clear_button.tooltip_text = "Remove the material and use the mesh's own"
 	clear_button.pressed.connect(_clear_material)
 	box.add_child(clear_button)
 
-	_material_note = Label.new()
-	_material_note.text = "This object has a custom material with no editable properties here."
+	_material_note = _make_label("This object has a custom material with no editable properties here.")
 	_material_note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	box.add_child(_material_note)
 
@@ -211,20 +228,18 @@ func _build_material_section(parent: Control) -> void:
 	_metallic_slider = _add_slider_row(_material_props, "Metallic", 0.0, 1.0, 0.01, _on_metallic_changed)
 	_roughness_slider = _add_slider_row(_material_props, "Roughness", 0.0, 1.0, 0.01, _on_roughness_changed)
 
-	_emission_check = CheckBox.new()
-	_emission_check.text = "Emission (glow)"
+	_emission_check = _make_check("Emission (glow)")
 	_emission_check.toggled.connect(_on_emission_toggled)
 	_material_props.add_child(_emission_check)
 	_emission_colour_button = _make_colour_button()
 	_emission_colour_button.color_changed.connect(_on_emission_colour_changed)
-	_add_row(_material_props, "Emission colour", _emission_colour_button)
-	_emission_energy_slider = _add_slider_row(_material_props, "Emission energy", 0.0, 16.0, 0.1, _on_emission_energy_changed)
+	_add_row(_material_props, "Glow colour", _emission_colour_button)
+	_emission_energy_slider = _add_slider_row(_material_props, "Glow energy", 0.0, 16.0, 0.1, _on_emission_energy_changed)
 
 	_texture_scale_spin = _make_spin(0.01, 1000.0, 0.01)
 	_texture_scale_spin.value_changed.connect(_on_texture_scale_changed)
 	_add_row(_material_props, "Texture scale", _texture_scale_spin)
-	_world_tiling_check = CheckBox.new()
-	_world_tiling_check.text = "World-space tiling"
+	_world_tiling_check = _make_check("World-space tiling")
 	_world_tiling_check.tooltip_text = "Textures keep the same size in the world however big the object is"
 	_world_tiling_check.toggled.connect(_on_world_tiling_toggled)
 	_material_props.add_child(_world_tiling_check)
@@ -232,11 +247,11 @@ func _build_material_section(parent: Control) -> void:
 
 func _build_snapping_section(parent: Control) -> void:
 	var box := _add_section(parent, "Snapping (0 = off)")
-	_add_snap_row(box, "Move (units)", 0.05, EditableObject.move_snap, func(v: float): EditableObject.move_snap = v)
-	_add_snap_row(box, "Rotate (degrees)", 1.0, EditableObject.rotate_snap, func(v: float): EditableObject.rotate_snap = v)
-	_add_snap_row(box, "Scale (units)", 0.05, EditableObject.scale_snap, func(v: float): EditableObject.scale_snap = v)
-	var local_check := CheckBox.new()
-	local_check.text = "Use object's own axes (local space)"
+	_add_snap_row(box, "Move", 0.05, EditableObject.move_snap, func(v: float): EditableObject.move_snap = v)
+	_add_snap_row(box, "Rotate (deg)", 1.0, EditableObject.rotate_snap, func(v: float): EditableObject.rotate_snap = v)
+	_add_snap_row(box, "Scale", 0.05, EditableObject.scale_snap, func(v: float): EditableObject.scale_snap = v)
+	var local_check := _make_check("Local space")
+	local_check.tooltip_text = "Move and rotate along the object's own axes"
 	local_check.button_pressed = EditableObject.use_local_space
 	local_check.toggled.connect(func(on: bool): EditableObject.use_local_space = on)
 	box.add_child(local_check)
@@ -244,26 +259,64 @@ func _build_snapping_section(parent: Control) -> void:
 
 # ---------------------------------------------------------------- UI helpers
 
+func _make_label(text: String = "") -> Label:
+	var label := Label.new()
+	label.text = text
+	label.add_theme_color_override("font_color", text_colour)
+	return label
+
+
+func _make_check(text: String) -> CheckBox:
+	var check := CheckBox.new()
+	check.text = text
+	check.clip_text = true  # Lets the panel shrink instead of growing to fit the text.
+	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
+			"font_focus_color", "font_disabled_color", "checkbox_checked_color", "checkbox_unchecked_color"]:
+		check.add_theme_color_override(key, text_colour)
+	return check
+
+
+func _make_option_button() -> OptionButton:
+	var option := OptionButton.new()
+	option.fit_to_longest_item = false  # Otherwise the button is as wide as its longest entry.
+	option.clip_text = true
+	return option
+
+
 func _add_section(parent: Control, title: String) -> VBoxContainer:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	parent.add_child(box)
-	box.add_child(HSeparator.new())
-	var header := Label.new()
-	header.text = title
-	header.add_theme_color_override("font_color", Color(0.7, 0.8, 1.0))
+
+	var separator := HSeparator.new()
+	var line := StyleBoxLine.new()
+	line.color = separator_colour
+	line.thickness = 1
+	separator.add_theme_stylebox_override("separator", line)
+	box.add_child(separator)
+
+	var header := _make_label(title)
+	header.add_theme_color_override("font_color", heading_colour)
 	box.add_child(header)
 	return box
 
 
+## A text label on the left and a control on the right, sharing the row by `label_fraction`.
 func _add_row(parent: Control, text: String, control: Control) -> void:
 	var row := HBoxContainer.new()
 	parent.add_child(row)
-	var label := Label.new()
-	label.text = text
-	label.custom_minimum_size.x = label_width
+
+	var label := _make_label(text)
+	label.clip_text = true
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.tooltip_text = text
+	label.mouse_filter = Control.MOUSE_FILTER_PASS
+	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	label.size_flags_stretch_ratio = label_fraction
 	row.add_child(label)
+
 	control.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	control.size_flags_stretch_ratio = 1.0 - label_fraction
 	row.add_child(control)
 
 
@@ -274,15 +327,16 @@ func _make_spin(min_value: float, max_value: float, step: float) -> SpinBox:
 	spin.step = step
 	spin.select_all_on_focus = true
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	spin.get_line_edit().add_theme_constant_override("minimum_character_width", 6)  # Scales with the font.
 	return spin
 
 
-## A label with X / Y / Z number fields underneath. `on_axis_changed` is called as (axis, value).
+## A label with X / Y / Z number fields underneath. The fields wrap onto separate lines if the
+## panel gets very narrow. `on_axis_changed` is called as (axis, value).
 func _add_vector_row(parent: Control, text: String, step: float, arrow_step: float, on_axis_changed: Callable) -> Array[SpinBox]:
-	var label := Label.new()
-	label.text = text
-	parent.add_child(label)
-	var row := HBoxContainer.new()
+	parent.add_child(_make_label(text))
+	var row := HFlowContainer.new()
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(row)
 	var spins: Array[SpinBox] = []
 	for axis in 3:
@@ -306,11 +360,11 @@ func _add_slider_row(parent: Control, text: String, min_value: float, max_value:
 	slider.min_value = min_value
 	slider.max_value = max_value
 	slider.step = step
+	slider.custom_minimum_size.x = 40
 	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var value_label := Label.new()
-	value_label.custom_minimum_size.x = 42
-	value_label.text = "0.00"
+	var value_label := _make_label("0.00")
+	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.set_meta("value_label", value_label)
 	slider.value_changed.connect(_on_slider_changed.bind(slider, on_change))
 	box.add_child(slider)
@@ -333,7 +387,7 @@ func _set_slider(slider: HSlider, value: float) -> void:
 func _make_colour_button() -> ColorPickerButton:
 	var button := ColorPickerButton.new()
 	button.edit_alpha = false  # Transparency has its own slider.
-	button.custom_minimum_size = Vector2(0, 26)
+	button.text = " "  # Gives the button a text-sized height that follows the font size.
 	for preset in colour_presets:
 		button.get_picker().add_preset(preset)
 	return button
@@ -352,8 +406,8 @@ func _refresh_all() -> void:
 	_refreshing = true
 	_refresh_name(true)
 	_visible_check.set_pressed_no_signal(_target.visible)
+	_shadow_check.set_pressed_no_signal(_target.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_shape_option.select(_shape_index_of(_target.mesh))
-	_shadow_option.select(int(_target.cast_shadow))
 	_rotation_cache = _rad_to_deg_vec(_target.global_basis.orthonormalized().get_euler())
 	_refresh_transform()
 	_refreshing = false
@@ -411,7 +465,7 @@ func _refresh_material() -> void:
 	_texture_scale_spin.set_value_no_signal(view.uv1_scale.x)
 	_world_tiling_check.set_pressed_no_signal(view.uv1_triplanar and view.uv1_world_triplanar)
 
-	_select_current_in_list()
+	_select_current_in_dropdown()
 	_refreshing = was_refreshing
 
 
@@ -422,16 +476,17 @@ func _refresh_material_label() -> void:
 	_material_label.text = "Material: " + material_name
 
 
-func _select_current_in_list() -> void:
-	_material_list.deselect_all()
-	var id: String = _target.get_meta("material_id", "")
-	if id == "":
-		return
-	for index in _material_list.item_count:
-		if _material_list.get_item_metadata(index) == id:
-			_material_list.select(index)
-			_material_list.ensure_current_is_visible()
-			return
+## Shows the object's library material in the dropdown, or a prompt if it has none (or it's filtered out).
+func _select_current_in_dropdown() -> void:
+	if _has_target():
+		var id: String = _target.get_meta("material_id", "")
+		if id != "":
+			for index in _material_option.item_count:
+				if _material_option.get_item_metadata(index) == id:
+					_material_option.select(index)
+					return
+	_material_option.select(-1)
+	_material_option.text = "Choose a material..."
 
 
 # ================================================================ applying edits to the object
@@ -451,9 +506,9 @@ func _apply_visible(on: bool) -> void:
 		_target.visible = on
 
 
-func _apply_shadow(index: int) -> void:
+func _apply_shadow(on: bool) -> void:
 	if not _refreshing and _has_target():
-		_target.cast_shadow = index as GeometryInstance3D.ShadowCastingSetting
+		_target.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _apply_shape(index: int) -> void:
@@ -584,7 +639,7 @@ func _refresh_categories() -> void:
 
 
 func _rebuild_library_list() -> void:
-	_material_list.clear()
+	_material_option.clear()
 	var wanted_category: String = _category_option.get_item_metadata(maxi(_category_option.selected, 0))
 	var filter := _search_edit.text.strip_edges().to_lower()
 	for entry in MaterialLibrary.get_entries():
@@ -592,11 +647,11 @@ func _rebuild_library_list() -> void:
 			continue
 		if filter != "" and not String(entry["name"]).to_lower().contains(filter):
 			continue
-		var index := _material_list.add_item(entry["name"])
-		_material_list.set_item_metadata(index, entry["id"])
-		_material_list.set_item_tooltip(index, "%s / %s" % [entry["category"] if entry["category"] != "" else "General", entry["name"]])
-	if _has_target():
-		_select_current_in_list()
+		_material_option.add_item(entry["name"])
+		var index := _material_option.item_count - 1
+		_material_option.set_item_metadata(index, entry["id"])
+		_material_option.set_item_tooltip(index, "%s / %s" % [entry["category"] if entry["category"] != "" else "General", entry["name"]])
+	_select_current_in_dropdown()
 
 
 func _reload_library() -> void:
@@ -612,14 +667,14 @@ func _reload_library() -> void:
 func _on_library_item_selected(index: int) -> void:
 	if not _has_target():
 		return
-	var id: String = _material_list.get_item_metadata(index)
+	var id: String = _material_option.get_item_metadata(index)
 	var new_material := MaterialLibrary.create_material(id)
 	if new_material == null:
 		push_warning("Could not create material: " + id)
 		return
 	_target.material_override = new_material  # A fresh copy, so edits only affect this object.
 	_target.set_meta("material_id", id)
-	_target.set_meta("material_name", _material_list.get_item_text(index))
+	_target.set_meta("material_name", _material_option.get_item_text(index))
 	_refresh_material()
 
 
