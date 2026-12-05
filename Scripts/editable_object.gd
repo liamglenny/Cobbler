@@ -50,6 +50,11 @@ static func set_tool(index: int) -> void:
 	current_tool = clampi(index, 0, 2)
 
 
+static func deselect_all() -> void:
+	if is_instance_valid(selected):
+		selected._deselect()
+
+
 func _ready() -> void:
 	add_to_group(GROUP)
 
@@ -283,3 +288,4 @@ static func _get_highlight_material() -> StandardMaterial3D:
 		_highlight_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_highlight_material.albedo_color = Color(1.0, 0.85, 0.2, 0.25)
 	return _highlight_material
+	
