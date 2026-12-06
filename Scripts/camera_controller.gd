@@ -51,6 +51,8 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
+	if not _looking: return
+	
 	_correct_cursor_drift()
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")

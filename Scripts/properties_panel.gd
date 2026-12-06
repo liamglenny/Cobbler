@@ -1,17 +1,18 @@
 extends ScrollContainer
 ## Properties panel for the selected EditableObject. Put this script on a ScrollContainer;
 ## the whole interface is built in code, and it resizes to fit the ScrollContainer's width.
+## Every edit made here can be undone (see edit_history.gd).
 ##
 ## Keep this panel OUTSIDE the panel assigned to EditableObject.viewport_control, otherwise
 ## clicks on it would count as clicks on the 3D view.
 
 ## Folders scanned for materials (see material_library.gd).
-@export var material_folders: Array[String] = ["res://Materials"]
+@export var material_folders: Array[String] = ["res://materials"]
 ## How much of each row's width the text label takes; the control gets the rest.
 @export_range(0.1, 0.7, 0.05) var label_fraction: float = 0.4
 ## Font size for the whole panel (including its drop-down menus). 0 = use the project's default.
 ## Can be changed at runtime, e.g. panel.font_size = 18.
-@export_range(0, 72, 1, "or_greater") var font_size: int = 12:
+@export_range(0, 72, 1, "or_greater") var font_size: int = 14:
 	set(value):
 		font_size = maxi(value, 0)
 		_apply_font_size()
@@ -27,9 +28,24 @@ extends ScrollContainer
 	Color(0.45, 0.3, 0.2), Color(0.8, 0.7, 0.5),
 ]
 
+## Material properties that are compared before / after an edit to build one undo step.
+const MATERIAL_PROPERTIES := [
+	"albedo_color", "transparency", "metallic", "roughness", "emission_enabled", "emission",
+	"emission_energy_multiplier", "uv1_scale", "uv1_triplanar", "uv1_world_triplanar",
+]
+
 var _target: EditableObject = null
 var _refreshing := false
 var _rotation_cache := Vector3.ZERO  # Rotation in degrees, as the user last typed it.
+
+# A "gesture" is one material edit that should become a single undo step, such as dragging a
+# slider or choosing a colour, however many tiny changes it is made of.
+var _gesture_active := false
+var _gesture_manual := false  # Started by a drag / colour popup (ends when that ends), not by one change.
+var _gesture_label := ""
+var _gesture_target: EditableObject = null
+var _gesture_material: Material = null
+var _gesture_snapshot := {}
 
 var _empty_label: Label
 var _content: VBoxContainer
@@ -71,6 +87,7 @@ func _ready() -> void:
 	_refresh_categories()
 	_rebuild_library_list()
 	_set_target(null)
+	EditHistory.history().version_changed.connect(_on_history_changed)
 
 
 func _process(_delta: float) -> void:
@@ -94,15 +111,22 @@ func _apply_font_size() -> void:
 
 
 func _set_target(new_target: EditableObject) -> void:
+	_end_gesture()
 	_target = new_target
 	_empty_label.visible = _target == null
 	_content.visible = _target != null
 	if _target != null:
-		_refresh_all()
+		_refresh_all(true)
 
 
 func _has_target() -> bool:
 	return _target != null and is_instance_valid(_target)
+
+
+## Undo / redo (or any other recorded edit) happened: show the object's current state.
+func _on_history_changed() -> void:
+	if _has_target() and _target.is_inside_tree():
+		_refresh_all(false)
 
 
 # ================================================================ UI construction
@@ -220,7 +244,7 @@ func _build_material_section(parent: Control) -> void:
 	_material_props.add_theme_constant_override("separation", 4)
 	box.add_child(_material_props)
 
-	_colour_button = _make_colour_button()
+	_colour_button = _make_colour_button("Edit Colour")
 	_colour_button.color_changed.connect(_on_colour_changed)
 	_add_row(_material_props, "Colour", _colour_button)
 
@@ -231,7 +255,7 @@ func _build_material_section(parent: Control) -> void:
 	_emission_check = _make_check("Emission (glow)")
 	_emission_check.toggled.connect(_on_emission_toggled)
 	_material_props.add_child(_emission_check)
-	_emission_colour_button = _make_colour_button()
+	_emission_colour_button = _make_colour_button("Edit Glow Colour")
 	_emission_colour_button.color_changed.connect(_on_emission_colour_changed)
 	_add_row(_material_props, "Glow colour", _emission_colour_button)
 	_emission_energy_slider = _add_slider_row(_material_props, "Glow energy", 0.0, 16.0, 0.1, _on_emission_energy_changed)
@@ -367,6 +391,9 @@ func _add_slider_row(parent: Control, text: String, min_value: float, max_value:
 	value_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	slider.set_meta("value_label", value_label)
 	slider.value_changed.connect(_on_slider_changed.bind(slider, on_change))
+	# Dragging the slider is one undo step, not one per tiny movement.
+	slider.drag_started.connect(_start_manual_gesture.bind("Edit " + text))
+	slider.drag_ended.connect(func(_changed: bool): _end_manual_gesture())
 	box.add_child(slider)
 	box.add_child(value_label)
 	_add_row(parent, text, box)
@@ -384,12 +411,15 @@ func _set_slider(slider: HSlider, value: float) -> void:
 	(slider.get_meta("value_label") as Label).text = "%.2f" % value
 
 
-func _make_colour_button() -> ColorPickerButton:
+func _make_colour_button(undo_label: String) -> ColorPickerButton:
 	var button := ColorPickerButton.new()
 	button.edit_alpha = false  # Transparency has its own slider.
 	button.text = " "  # Gives the button a text-sized height that follows the font size.
 	for preset in colour_presets:
 		button.get_picker().add_preset(preset)
+	# Everything done while the picker is open is one undo step.
+	button.pressed.connect(_start_manual_gesture.bind(undo_label))
+	button.popup_closed.connect(_end_manual_gesture)
 	return button
 
 
@@ -402,13 +432,12 @@ func _add_snap_row(parent: Control, text: String, step: float, start_value: floa
 
 # ================================================================ refreshing the UI from the object
 
-func _refresh_all() -> void:
+func _refresh_all(force_name: bool) -> void:
 	_refreshing = true
-	_refresh_name(true)
+	_refresh_name(force_name)
 	_visible_check.set_pressed_no_signal(_target.visible)
 	_shadow_check.set_pressed_no_signal(_target.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_shape_option.select(_shape_index_of(_target.mesh))
-	_rotation_cache = _rad_to_deg_vec(_target.global_basis.orthonormalized().get_euler())
 	_refresh_transform()
 	_refreshing = false
 	_refresh_material()
@@ -496,19 +525,27 @@ func _apply_name(new_name: String) -> void:
 		return
 	var clean := new_name.strip_edges().validate_node_name()
 	if clean != "" and clean != String(_target.name):
+		var old_name := _target.name
 		_target.name = clean  # Godot adds a number if a sibling already uses the name.
+		EditHistory.record_property("Rename", _target, "name", old_name, _target.name)
 	_name_edit.release_focus()
 	_refresh_name(true)
 
 
 func _apply_visible(on: bool) -> void:
-	if not _refreshing and _has_target():
-		_target.visible = on
+	if _refreshing or not _has_target():
+		return
+	_target.visible = on
+	EditHistory.record_property("Toggle Visibility", _target, "visible", not on, on)
 
 
 func _apply_shadow(on: bool) -> void:
-	if not _refreshing and _has_target():
-		_target.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if _refreshing or not _has_target():
+		return
+	var old_setting := _target.cast_shadow
+	var new_setting := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_target.cast_shadow = new_setting
+	EditHistory.record_property("Toggle Shadows", _target, "cast_shadow", old_setting, new_setting)
 
 
 func _apply_shape(index: int) -> void:
@@ -517,30 +554,117 @@ func _apply_shape(index: int) -> void:
 	if index > 3:  # "Custom" can't be chosen, it just describes imported meshes.
 		_shape_option.select(_shape_index_of(_target.mesh))
 		return
+	var old_mesh := _target.mesh
+	var old_transform := _target.global_transform
 	var current_size := _get_world_size()
 	_target.mesh = _make_shape_mesh(index)
 	_apply_world_size(current_size)  # Keep the object the same size when the shape changes.
 
+	EditHistory.begin("Change Shape")
+	EditHistory.set_property(_target, "mesh", old_mesh, _target.mesh)
+	EditHistory.set_property(_target, "global_transform", old_transform, _target.global_transform)
+	EditHistory.commit_applied()
+
 
 func _on_position_axis(axis: int, value: float) -> void:
+	var old_transform := _target.global_transform
 	var new_position := _target.global_position
 	new_position[axis] = value
 	_target.global_position = new_position
+	EditHistory.record_transform("Edit Position", _target, old_transform, true)
 
 
 func _on_rotation_axis(axis: int, value: float) -> void:
+	var old_transform := _target.global_transform
 	_rotation_cache[axis] = value
 	var scale_vector := _target.global_basis.get_scale()
 	_target.global_basis = Basis.from_euler(_deg_to_rad_vec(_rotation_cache)) * Basis.from_scale(scale_vector)
+	EditHistory.record_transform("Edit Rotation", _target, old_transform, true)
 
 
 func _on_size_axis(axis: int, value: float) -> void:
+	var old_transform := _target.global_transform
 	var new_size := _get_world_size()
 	new_size[axis] = value
 	_apply_world_size(new_size)
+	EditHistory.record_transform("Edit Size", _target, old_transform, true)
 
 
-# ---------------------------------------------------------------- material edits
+# ---------------------------------------------------------------- material edits and undo "gestures"
+
+func _start_manual_gesture(label: String) -> void:
+	if not _refreshing and _has_target() and not _gesture_active:
+		_begin_gesture(label, true)
+
+
+func _end_manual_gesture() -> void:
+	if _gesture_active and _gesture_manual:
+		_end_gesture()
+
+
+## Starts a gesture for a single change (a checkbox, a typed number) unless a drag / popup one is running.
+## Returns false if the edit shouldn't go ahead.
+func _begin_edit(label: String) -> bool:
+	if _refreshing or not _has_target():
+		return false
+	if not _gesture_active:
+		_begin_gesture(label, false)
+	return true
+
+
+func _end_edit() -> void:
+	if _gesture_active and not _gesture_manual:
+		_end_gesture()
+
+
+func _begin_gesture(label: String, manual: bool) -> void:
+	_gesture_active = true
+	_gesture_manual = manual
+	_gesture_label = label
+	_gesture_target = _target
+	_gesture_material = _target.material_override
+	_gesture_snapshot = {}
+	var base := _gesture_material as BaseMaterial3D
+	if base != null:
+		for property in MATERIAL_PROPERTIES:
+			_gesture_snapshot[property] = base.get(property)
+
+
+## Compares the material with how it was when the gesture began and records the difference
+## as one undo step.
+func _end_gesture() -> void:
+	if not _gesture_active:
+		return
+	_gesture_active = false
+	var target := _gesture_target
+	_gesture_target = null
+	if not is_instance_valid(target):
+		return
+
+	var current := target.material_override
+	if current != _gesture_material:
+		# The edit had to create a material first.
+		EditHistory.begin(_gesture_label)
+		EditHistory.set_property(target, "material_override", _gesture_material, current)
+		EditHistory.set_meta_value(target, "material_name", null, target.get_meta("material_name", null))
+		EditHistory.commit_applied()
+		return
+
+	var base := current as BaseMaterial3D
+	if base == null:
+		return
+	var changes := {}
+	for property in _gesture_snapshot:
+		var now = base.get(property)
+		if now != _gesture_snapshot[property]:
+			changes[property] = now
+	if changes.is_empty():
+		return
+	EditHistory.begin(_gesture_label)
+	for property in changes:
+		EditHistory.set_property(base, property, _gesture_snapshot[property], changes[property])
+	EditHistory.commit_applied()
+
 
 ## The object's BaseMaterial3D, creating a plain one first if it has none.
 ## Returns null if it uses some other kind of material (e.g. a shader).
@@ -555,76 +679,92 @@ func _edit_material() -> BaseMaterial3D:
 
 
 func _on_colour_changed(colour: Color) -> void:
-	if _refreshing:
+	if not _begin_edit("Edit Colour"):
 		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		colour.a = edited_material.albedo_color.a
 		edited_material.albedo_color = colour
+	_end_edit()
 
 
 func _on_transparency_changed(value: float) -> void:
-	var edited_material := _edit_material()
-	if edited_material == null:
+	if not _begin_edit("Edit Transparency"):
 		return
-	var colour := edited_material.albedo_color
-	colour.a = 1.0 - value
-	edited_material.albedo_color = colour
-	if value > 0.0:
-		edited_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	elif edited_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
-		edited_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	var edited_material := _edit_material()
+	if edited_material != null:
+		var colour := edited_material.albedo_color
+		colour.a = 1.0 - value
+		edited_material.albedo_color = colour
+		if value > 0.0:
+			edited_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		elif edited_material.transparency == BaseMaterial3D.TRANSPARENCY_ALPHA:
+			edited_material.transparency = BaseMaterial3D.TRANSPARENCY_DISABLED
+	_end_edit()
 
 
 func _on_metallic_changed(value: float) -> void:
+	if not _begin_edit("Edit Metallic"):
+		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.metallic = value
+	_end_edit()
 
 
 func _on_roughness_changed(value: float) -> void:
+	if not _begin_edit("Edit Roughness"):
+		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.roughness = value
+	_end_edit()
 
 
 func _on_emission_toggled(on: bool) -> void:
-	if _refreshing:
+	if not _begin_edit("Toggle Glow"):
 		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.emission_enabled = on
+	_end_edit()
 
 
 func _on_emission_colour_changed(colour: Color) -> void:
-	if _refreshing:
+	if not _begin_edit("Edit Glow Colour"):
 		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.emission = colour
+	_end_edit()
 
 
 func _on_emission_energy_changed(value: float) -> void:
+	if not _begin_edit("Edit Glow Energy"):
+		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.emission_energy_multiplier = value
+	_end_edit()
 
 
 func _on_texture_scale_changed(value: float) -> void:
-	if _refreshing:
+	if not _begin_edit("Edit Texture Scale"):
 		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.uv1_scale = Vector3.ONE * value
+	_end_edit()
 
 
 func _on_world_tiling_toggled(on: bool) -> void:
-	if _refreshing:
+	if not _begin_edit("Toggle World-space Tiling"):
 		return
 	var edited_material := _edit_material()
 	if edited_material != null:
 		edited_material.uv1_triplanar = on
 		edited_material.uv1_world_triplanar = on
+	_end_edit()
 
 
 # ---------------------------------------------------------------- material library
@@ -672,50 +812,42 @@ func _on_library_item_selected(index: int) -> void:
 	if new_material == null:
 		push_warning("Could not create material: " + id)
 		return
-	_target.material_override = new_material  # A fresh copy, so edits only affect this object.
-	_target.set_meta("material_id", id)
-	_target.set_meta("material_name", _material_option.get_item_text(index))
-	_refresh_material()
+	var new_name := _material_option.get_item_text(index)
+	_change_material(new_material, id, new_name, "Change Material")
 
 
 func _clear_material() -> void:
-	if not _has_target():
-		return
-	_target.material_override = null
-	_target.remove_meta("material_id")
-	_target.remove_meta("material_name")
+	if _has_target() and _target.material_override != null:
+		_change_material(null, null, null, "Clear Material")
+
+
+## Swaps the object's material (a fresh copy, so edits only affect this object) as one undo step.
+## `id` and `material_name` are null when clearing.
+func _change_material(new_material: Material, id: Variant, material_name: Variant, label: String) -> void:
+	_end_gesture()
+	var old_material := _target.material_override
+	var old_id = _target.get_meta("material_id", null)
+	var old_name = _target.get_meta("material_name", null)
+
+	_target.material_override = new_material
+	EditHistory.begin(label)
+	EditHistory.set_property(_target, "material_override", old_material, new_material)
+	EditHistory.set_meta_value(_target, "material_id", old_id, id)
+	EditHistory.set_meta_value(_target, "material_name", old_name, material_name)
+	EditHistory.commit()  # Runs the changes now, including the metadata ones.
 	_refresh_material()
 
 
 # ================================================================ actions
 
 func _duplicate_target() -> void:
-	if not _has_target() or _target.get_parent() == null:
-		return
-	var source := _target
-	var copy := EditableObject.new()
-	copy.name = source.name
-	if source.mesh != null:
-		copy.mesh = source.mesh.duplicate() as Mesh
-	if source.material_override != null:
-		copy.material_override = source.material_override.duplicate() as Material
-	copy.cast_shadow = source.cast_shadow
-	copy.visible = source.visible
-	for key in ["material_id", "material_name"]:
-		if source.has_meta(key):
-			copy.set_meta(key, source.get_meta(key))
-	source.get_parent().add_child(copy, true)
-	copy.global_transform = source.global_transform
-	copy.global_position += Vector3.RIGHT * maxf(_get_world_size().x, 0.5)
-	copy.select()
+	if _has_target():
+		EditHistory.duplicate_node(_target)
 
 
 func _delete_target() -> void:
-	if not _has_target():
-		return
-	var doomed := _target
-	EditableObject.deselect_all()
-	doomed.queue_free()
+	if _has_target():
+		EditHistory.delete_node(_target)
 
 
 # ================================================================ maths / shape helpers
@@ -768,3 +900,4 @@ func _deg_to_rad_vec(v: Vector3) -> Vector3:
 
 func _rad_to_deg_vec(v: Vector3) -> Vector3:
 	return Vector3(rad_to_deg(v.x), rad_to_deg(v.y), rad_to_deg(v.z))
+	

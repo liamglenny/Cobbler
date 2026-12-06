@@ -1,3 +1,4 @@
+class_name HierarchyTree
 extends Tree
 ## Explorer-style hierarchy for everything under your object container.
 ## Put this script on a Tree node and assign `container`.
@@ -63,6 +64,10 @@ func _ready() -> void:
 	get_tree().node_added.connect(_on_tree_node_changed)
 	get_tree().node_removed.connect(_on_tree_node_changed)
 
+	if container != null and EditHistory.default_parent == null:
+		EditHistory.default_parent = container
+	EditHistory.history().version_changed.connect(_queue_rebuild)  # Undo / redo can reorder rows.
+
 	_queue_rebuild()
 
 
@@ -102,6 +107,11 @@ func _gui_input(event: InputEvent) -> void:
 
 # ---------------------------------------------------------------- public actions
 
+## The node whose row is selected in the tree (null if none).
+func get_selected_node() -> Node:
+	return _node_of(get_selected())
+
+
 ## Creates an empty Node3D group. It goes inside the selected group, next to the selected
 ## object, or at the top of the container if nothing is selected.
 func create_group(group_name: String = "Group") -> Node3D:
@@ -113,7 +123,7 @@ func create_group(group_name: String = "Group") -> Node3D:
 		parent = selected_node.get_parent() if selected_node is EditableObject else selected_node
 	var group := Node3D.new()
 	group.name = group_name
-	parent.add_child(group, true)
+	EditHistory.add_node(group, parent, -1, "New Group")
 	_pending_select = group
 	_queue_rebuild()
 	return group
@@ -123,9 +133,7 @@ func delete_selected() -> void:
 	var node := _node_of(get_selected())
 	if node == null or node == container:
 		return
-	if node is EditableObject:
-		EditableObject.deselect_all()
-	node.queue_free()
+	EditHistory.delete_node(node)
 	_queue_rebuild()
 
 
@@ -289,7 +297,9 @@ func _commit_rename(new_text: String) -> void:
 		return
 	var clean := new_text.strip_edges().validate_node_name()
 	if clean != "":
+		var old_name := node.name
 		node.name = clean  # Godot adds a number if a sibling already uses the name.
+		EditHistory.record_property("Rename", node, "name", old_name, node.name)
 	_queue_rebuild()
 
 
@@ -330,17 +340,9 @@ func _drop_data(at_position: Vector2, data: Variant) -> void:
 		return
 	var parent: Node = drop["parent"]
 	var index: int = drop["index"]
-	var was_selected: bool = dragged is EditableObject and EditableObject.selected == dragged
-
-	if dragged.get_parent() == parent:
-		if dragged.get_index() < index:
-			index -= 1
-	else:
-		dragged.reparent(parent, true)  # true = keep the world transform
-	parent.move_child(dragged, clampi(index, 0, parent.get_child_count() - 1))
-
-	if was_selected:  # Leaving the tree during reparent deselects it, so restore that.
-		(dragged as EditableObject).select()
+	if dragged.get_parent() == parent and dragged.get_index() < index:
+		index -= 1  # The dragged row leaves its old slot before it's inserted.
+	EditHistory.move_node(dragged, parent, index)  # Keeps the world transform and the selection.
 	_queue_rebuild()
 
 

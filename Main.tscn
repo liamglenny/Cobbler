@@ -8,6 +8,7 @@
 [ext_resource type="Script" uid="uid://b31au65pik448" path="res://Scripts/tool_buttons.gd" id="2_trn2v"]
 [ext_resource type="Script" uid="uid://cqq4gknl7fbth" path="res://Scripts/tab_buttons.gd" id="3_cm0pq"]
 [ext_resource type="Script" uid="uid://cnstr5cc1da5k" path="res://Scripts/spawn_primitive.gd" id="4_trn2v"]
+[ext_resource type="Script" uid="uid://dlpoyl54la3t6" path="res://Scripts/undo_redo.gd" id="5_c2ibq"]
 [ext_resource type="Texture2D" uid="uid://dk1wq8mxgf6ir" path="res://UI Textures/control_bar_3.png" id="8_20pc6"]
 [ext_resource type="Material" uid="uid://btpv5euqk1jnh" path="res://Materials/purple_material.tres" id="9_03owx"]
 [ext_resource type="Script" uid="uid://ck18uofeohkw4" path="res://Scripts/hierarchy_tree.gd" id="9_5vvyt"]
@@ -182,11 +183,37 @@ theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 40
 theme_override_constants/margin_bottom = 22
 
-[node name="HBoxContainer" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer" unique_id=1115371874]
+[node name="Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer" unique_id=1115371874]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Spawn Primitive" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer/HBoxContainer" unique_id=528261608 node_paths=PackedStringArray("spawn_parent", "viewport_panel")]
+[node name="Button Container2" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer/Button Container" unique_id=684889253 node_paths=PackedStringArray("undo_button", "redo_button", "hierarchy_tree", "default_parent")]
+custom_maximum_size = Vector2(116, -1)
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 10
+script = ExtResource("5_c2ibq")
+undo_button = NodePath("Undo")
+redo_button = NodePath("Redo")
+hierarchy_tree = NodePath("../../../../../../../../Middle Area/Left Panel/MarginContainer/Tree")
+default_parent = NodePath("../../../../../../../../../../../Object Container")
+
+[node name="Undo" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer/Button Container/Button Container2" unique_id=1466760073]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Undo"
+clip_text = true
+
+[node name="Redo" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer/Button Container/Button Container2" unique_id=993644269]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 12
+text = "Redo
+"
+clip_text = true
+
+[node name="Spawn Primitive" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer/Button Container" unique_id=528261608 node_paths=PackedStringArray("spawn_parent", "viewport_panel")]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
@@ -196,23 +223,12 @@ script = ExtResource("4_trn2v")
 spawn_parent = NodePath("../../../../../../../../../../../Object Container")
 viewport_panel = NodePath("../../../../../../../../Middle Area/Viewport")
 
-[node name="Texture Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer" unique_id=338656636]
+[node name="Render Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer" unique_id=1370731510]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="ColorRect" type="ColorRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Texture Tab" unique_id=183538544]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
-color = Color(1, 0, 0, 1)
-
-[node name="View Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer" unique_id=1370731510]
-visible = false
-layout_mode = 2
-metadata/_tab_index = 2
-
-[node name="ColorRect" type="ColorRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/View Tab" unique_id=130551851]
+[node name="ColorRect" type="ColorRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Render Tab" unique_id=130551851]
 layout_mode = 0
 offset_right = 40.0
 offset_bottom = 40.0
@@ -253,16 +269,7 @@ button_group = ExtResource("2_fos0i")
 text = "Model"
 clip_text = true
 
-[node name="Texture Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 3/MarginContainer/Tab Button Container" unique_id=903518118]
-layout_mode = 2
-size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 12
-toggle_mode = true
-button_group = ExtResource("2_fos0i")
-text = "Texture"
-clip_text = true
-
-[node name="View Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 3/MarginContainer/Tab Button Container" unique_id=958780564]
+[node name="Render Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 3/MarginContainer/Tab Button Container" unique_id=958780564]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12

@@ -1,5 +1,6 @@
 extends Button
 ## Put this on a Button. Pressing it spawns an editable cube in front of the camera.
+## The spawn can be undone with Ctrl+Z (see edit_history.gd).
 
 ## Node3D the cubes are added to. Defaults to the current scene's root.
 @export var spawn_parent: Node3D
@@ -19,6 +20,8 @@ func _ready() -> void:
 
 func _on_pressed() -> void:
 	var parent: Node = spawn_parent if spawn_parent != null else get_tree().current_scene
+	if EditHistory.default_parent == null:
+		EditHistory.default_parent = parent
 
 	var mesh := BoxMesh.new()
 	mesh.size = cube_size
@@ -26,11 +29,11 @@ func _on_pressed() -> void:
 	var cube := EditableObject.new()
 	cube.name = "Cube"
 	cube.mesh = mesh
-	parent.add_child(cube, true)
+	EditHistory.add_node(cube, parent, -1, "Add Cube")  # Adds it, and selects it.
 	cube.global_position = _get_spawn_position(parent)
 
-	if select_on_spawn:
-		cube.select()
+	if not select_on_spawn:
+		EditableObject.deselect_all()
 
 
 func _get_spawn_position(parent: Node) -> Vector3:

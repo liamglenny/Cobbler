@@ -1,9 +1,7 @@
 KNOWN BUGS:
 	Scrolling the properties menu changes movement speed
 		
-REQUIRED FEATURES:
-	undo, copy, paste, delete
-	
+REQUIRED FEATURES:	
 	visual movement speed indicator
 	
 	move grid step information from properties to top bar

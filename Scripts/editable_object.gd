@@ -40,6 +40,7 @@ var _drag_handle: TransformGizmo.Handle = null
 var _drag_origin := Vector3.ZERO
 var _drag_axis := Vector3.RIGHT
 var _drag_start_pos := Vector3.ZERO
+var _drag_start_transform := Transform3D.IDENTITY
 var _drag_start_basis := Basis.IDENTITY
 var _drag_start_scale := Vector3.ONE
 var _drag_start_t := 0.0
@@ -62,6 +63,10 @@ func _ready() -> void:
 func _exit_tree() -> void:
 	if selected == self:
 		_deselect()
+
+
+func is_dragging() -> bool:
+	return _dragging
 
 
 func select() -> void:
@@ -94,7 +99,7 @@ func _process(_delta: float) -> void:
 	if selected != self or _gizmo == null:
 		return
 	if _dragging and _drag_handle.tool_index != current_tool:
-		_dragging = false
+		_end_drag()
 	_gizmo.set_tool(current_tool)
 	_update_gizmo()
 
@@ -107,8 +112,7 @@ func _input(event: InputEvent) -> void:
 		if event.pressed:
 			_on_left_pressed()
 		elif _dragging:
-			_dragging = false
-			_drag_handle = null
+			_end_drag()
 	elif event is InputEventMouseMotion and selected == self:
 		if _dragging:
 			_update_drag()
@@ -217,6 +221,7 @@ func _begin_drag(handle: TransformGizmo.Handle) -> void:
 	_drag_origin = global_position
 	_drag_axis = _gizmo.world_axis(handle)
 	_drag_start_pos = global_position
+	_drag_start_transform = global_transform
 	_drag_start_basis = global_basis.orthonormalized()
 	_drag_start_scale = global_basis.get_scale()
 
@@ -237,6 +242,23 @@ func _begin_drag(handle: TransformGizmo.Handle) -> void:
 			return
 	_dragging = true
 	_gizmo.set_highlighted(handle)
+
+
+## Finishes a drag and records it as one undo step.
+func _end_drag() -> void:
+	if not _dragging:
+		return
+	_dragging = false
+	var handle := _drag_handle
+	_drag_handle = null
+	if handle == null:
+		return
+	var label := "Move"
+	if handle.tool_index == TransformGizmo.Tool.ROTATE:
+		label = "Rotate"
+	elif handle.tool_index == TransformGizmo.Tool.SCALE:
+		label = "Scale"
+	EditHistory.record_transform(label, self, _drag_start_transform)
 
 
 func _update_drag() -> void:
