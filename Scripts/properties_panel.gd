@@ -150,7 +150,6 @@ func _build_ui() -> void:
 	_build_object_section(_content)
 	_build_transform_section(_content)
 	_build_material_section(_content)
-	_build_snapping_section(root)
 
 
 func _build_object_section(parent: Control) -> void:
@@ -269,18 +268,6 @@ func _build_material_section(parent: Control) -> void:
 	_material_props.add_child(_world_tiling_check)
 
 
-func _build_snapping_section(parent: Control) -> void:
-	var box := _add_section(parent, "Snapping (0 = off)")
-	_add_snap_row(box, "Move", 0.05, EditableObject.move_snap, func(v: float): EditableObject.move_snap = v)
-	_add_snap_row(box, "Rotate (deg)", 1.0, EditableObject.rotate_snap, func(v: float): EditableObject.rotate_snap = v)
-	_add_snap_row(box, "Scale", 0.05, EditableObject.scale_snap, func(v: float): EditableObject.scale_snap = v)
-	var local_check := _make_check("Local space")
-	local_check.tooltip_text = "Move and rotate along the object's own axes"
-	local_check.button_pressed = EditableObject.use_local_space
-	local_check.toggled.connect(func(on: bool): EditableObject.use_local_space = on)
-	box.add_child(local_check)
-
-
 # ---------------------------------------------------------------- UI helpers
 
 func _make_label(text: String = "") -> Label:
@@ -352,6 +339,8 @@ func _make_spin(min_value: float, max_value: float, step: float) -> SpinBox:
 	spin.select_all_on_focus = true
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spin.get_line_edit().add_theme_constant_override("minimum_character_width", 6)  # Scales with the font.
+	# Let go of the keyboard after Enter, so shortcuts like 1 / 2 / 3 work again straight away.
+	spin.get_line_edit().text_submitted.connect(func(_text: String): spin.get_line_edit().release_focus())
 	return spin
 
 
@@ -421,13 +410,6 @@ func _make_colour_button(undo_label: String) -> ColorPickerButton:
 	button.pressed.connect(_start_manual_gesture.bind(undo_label))
 	button.popup_closed.connect(_end_manual_gesture)
 	return button
-
-
-func _add_snap_row(parent: Control, text: String, step: float, start_value: float, on_change: Callable) -> void:
-	var spin := _make_spin(0.0, 100000.0, step)
-	spin.value = start_value
-	spin.value_changed.connect(on_change)
-	_add_row(parent, text, spin)
 
 
 # ================================================================ refreshing the UI from the object
@@ -900,4 +882,3 @@ func _deg_to_rad_vec(v: Vector3) -> Vector3:
 
 func _rad_to_deg_vec(v: Vector3) -> Vector3:
 	return Vector3(rad_to_deg(v.x), rad_to_deg(v.y), rad_to_deg(v.z))
-	

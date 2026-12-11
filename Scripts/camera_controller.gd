@@ -1,7 +1,10 @@
+class_name FlyCamera
 extends Camera3D
 ## Roblox Studio-style fly camera.
 ## Move with WASD, go up/down, and hold right mouse button to look around.
-## Hold Shift to move slower, Ctrl to move faster, scroll wheel to adjust base speed.
+## Hold Shift to move slower, Ctrl to move faster.
+## While holding right mouse button, the scroll wheel adjusts the base speed.
+## WASD / up / down only move the camera while right mouse button is held.
 ##
 ## Requires input map actions:
 ## move_forward, move_backward, move_left, move_right, move_up, move_down
@@ -39,11 +42,13 @@ func _input(event: InputEvent) -> void:
 				elif _is_over_look_area(event.position):
 					_set_looking(true)
 			MOUSE_BUTTON_WHEEL_UP:
-				if event.pressed:
+				if event.pressed and _looking:  # Only while right-click is held, so panels can still scroll.
 					move_speed = minf(move_speed * scroll_speed_step, max_speed)
+					get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_WHEEL_DOWN:
-				if event.pressed:
+				if event.pressed and _looking:
 					move_speed = maxf(move_speed / scroll_speed_step, min_speed)
+					get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _looking:
 		_yaw -= event.relative.x * mouse_sensitivity
 		_pitch = clampf(_pitch - event.relative.y * mouse_sensitivity, -PI / 2.0 + 0.01, PI / 2.0 - 0.01)
@@ -51,9 +56,9 @@ func _input(event: InputEvent) -> void:
 
 
 func _process(delta: float) -> void:
-	if not _looking: return
-	
 	_correct_cursor_drift()
+	if not _looking:
+		return
 
 	var input_dir := Input.get_vector("move_left", "move_right", "move_forward", "move_backward")
 	var direction := global_transform.basis * Vector3(input_dir.x, 0.0, input_dir.y)
