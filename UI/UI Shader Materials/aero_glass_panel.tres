@@ -1,0 +1,10 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://dhxrsgc5o53re"]
+
+[ext_resource type="Shader" uid="uid://bx8ga7rg62042" path="res://UI/UI Shaders/aero_glass_panel.gdshader" id="1_xolqp"]
+
+[resource]
+shader = ExtResource("1_xolqp")
+shader_parameter/accent_color = Color(0.29, 0.66, 0.91, 1)
+shader_parameter/blur_amount = 2.6
+shader_parameter/glass_opacity = 0.58
+shader_parameter/sheen_strength = 0.14

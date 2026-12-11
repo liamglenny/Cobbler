@@ -4,6 +4,9 @@ extends Control
 @export var tab_container: TabContainer
 
 func _ready() -> void:
+	# Register all buttons in the group with the Aero UI script
+	AeroUI.register_button_group(tab_button_group)
+	
 	# Listen to any button press in the group
 	tab_button_group.pressed.connect(_on_tab_selected)
 	

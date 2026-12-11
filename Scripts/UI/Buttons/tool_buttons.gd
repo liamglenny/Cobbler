@@ -3,6 +3,9 @@ extends Control
 @export var button_group: ButtonGroup
 
 func _ready() -> void:
+	# Register all buttons in the group with the Aero UI script
+	AeroUI.register_button_group(button_group)
+	
 	# Listen to any button press in the group
 	button_group.pressed.connect(_on_button_selected)
 	

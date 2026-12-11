@@ -13,6 +13,9 @@ extends Button
 
 
 func _ready() -> void:
+	# Register this button with the Aero UI script
+	AeroUI.register_button(self)
+	
 	pressed.connect(_on_pressed)
 	if viewport_panel != null:
 		EditableObject.viewport_control = viewport_panel

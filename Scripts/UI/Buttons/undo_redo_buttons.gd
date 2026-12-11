@@ -27,6 +27,10 @@ var _command_name := "Cmd" if OS.get_name() == "macOS" else "Ctrl"
 
 
 func _ready() -> void:
+	# Register both buttons with the Aero UI script
+	AeroUI.register_button(undo_button)
+	AeroUI.register_button(redo_button)
+	
 	if default_parent != null:
 		EditHistory.default_parent = default_parent
 	_resolve_buttons()

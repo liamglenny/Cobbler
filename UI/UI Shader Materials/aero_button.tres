@@ -1,0 +1,8 @@
+[gd_resource type="ShaderMaterial" format=3 uid="uid://bdptleelntomu"]
+
+[ext_resource type="Shader" uid="uid://ca8cxgqqwea2r" path="res://UI/UI Shaders/aero_button.gdshader" id="1_g0tjn"]
+
+[resource]
+shader = ExtResource("1_g0tjn")
+shader_parameter/accent_color = Color(0.29, 0.66, 0.91, 1)
+shader_parameter/corner_radius = 0.25
