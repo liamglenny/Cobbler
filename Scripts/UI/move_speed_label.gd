@@ -4,8 +4,8 @@ extends Label
 
 ## The camera to watch. If left empty, the current 3D camera in this label's viewport is used.
 @export var camera: FlyCamera
-## Printed with the speed substituted for %.1f (one decimal place). Change the wording freely.
-@export var text_format: String = "Speed: %.1f"
+## Printed with the speed substituted for %d (whole number). Change the wording freely.
+@export var text_format: String = "Speed: %d"
 @export var text_colour: Color = Color(0.13, 0.14, 0.17)
 ## Font size for the label. 0 = use the project's default.
 @export_range(0, 72, 1, "or_greater") var font_size: int = 14:
@@ -13,7 +13,7 @@ extends Label
 		font_size = maxi(value, 0)
 		_apply_font_size()
 
-var _last_speed := -1.0
+var _last_speed: int = -1
 
 
 func _ready() -> void:
@@ -34,9 +34,9 @@ func _update_text(force: bool) -> void:
 		fly_camera = get_viewport().get_camera_3d() as FlyCamera
 	if fly_camera == null:
 		if force:
-			text = text_format % 0.0
+			text = text_format % 0
 		return
-	if force or not is_equal_approx(fly_camera.move_speed, _last_speed):
+	if force or fly_camera.move_speed != _last_speed:
 		_last_speed = fly_camera.move_speed
 		text = text_format % _last_speed
 

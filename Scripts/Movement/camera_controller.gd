@@ -9,10 +9,10 @@ extends Camera3D
 ## Requires input map actions:
 ## move_forward, move_backward, move_left, move_right, move_up, move_down
 
-@export var move_speed: float = 16.0
-@export var min_speed: float = 1.0
-@export var max_speed: float = 200.0
-@export var scroll_speed_step: float = 1.15  ## Multiplier applied per scroll tick.
+@export var move_speed: int = 16
+@export var min_speed: int = 1
+@export var max_speed: int = 100
+@export var scroll_speed_step: int = 1       ## Amount added/subtracted per scroll tick.
 @export var slow_multiplier: float = 0.25    ## Applied while holding Shift.
 @export var fast_multiplier: float = 3.0     ## Applied while holding Ctrl.
 @export var mouse_sensitivity: float = 0.003
@@ -43,11 +43,11 @@ func _input(event: InputEvent) -> void:
 					_set_looking(true)
 			MOUSE_BUTTON_WHEEL_UP:
 				if event.pressed and _looking:  # Only while right-click is held, so panels can still scroll.
-					move_speed = minf(move_speed * scroll_speed_step, max_speed)
+					move_speed = mini(move_speed + scroll_speed_step, max_speed)
 					get_viewport().set_input_as_handled()
 			MOUSE_BUTTON_WHEEL_DOWN:
 				if event.pressed and _looking:
-					move_speed = maxf(move_speed / scroll_speed_step, min_speed)
+					move_speed = maxi(move_speed - scroll_speed_step, min_speed)
 					get_viewport().set_input_as_handled()
 	elif event is InputEventMouseMotion and _looking:
 		_yaw -= event.relative.x * mouse_sensitivity
@@ -69,7 +69,7 @@ func _process(delta: float) -> void:
 	if direction.is_zero_approx():
 		return
 
-	var speed := move_speed
+	var speed := float(move_speed)
 	if Input.is_physical_key_pressed(KEY_SHIFT):
 		speed *= slow_multiplier
 	elif Input.is_physical_key_pressed(KEY_CTRL):
