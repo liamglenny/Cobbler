@@ -2,6 +2,7 @@
 
 [ext_resource type="Script" uid="uid://bv185q3ojwvex" path="res://Scripts/Movement/camera_controller.gd" id="1_glv2v"]
 [ext_resource type="Texture2D" uid="uid://bw2ebpgto1v68" path="res://UI/UI Textures/placeholder_gradient_1.tres" id="1_kjvhd"]
+[ext_resource type="Script" uid="uid://dtl8iaorw3tns" path="res://Scripts/Features/keyboard_shortcuts.gd" id="1_sc1dx"]
 [ext_resource type="ButtonGroup" uid="uid://dr11ivdso03s6" path="res://Extras/tab_button_group.tres" id="2_fos0i"]
 [ext_resource type="ButtonGroup" uid="uid://b4bn3dr1srljw" path="res://Extras/tool_button_group.tres" id="2_lgr22"]
 [ext_resource type="Script" uid="uid://b31au65pik448" path="res://Scripts/UI/Buttons/tool_buttons.gd" id="2_trn2v"]
@@ -48,6 +49,10 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 grow_horizontal = 2
 grow_vertical = 2
+
+[node name="Keyboard Shortcuts" type="Node" parent="CanvasLayer/UI Container" unique_id=1865596557 node_paths=PackedStringArray("hierarchy_tree")]
+script = ExtResource("1_sc1dx")
+hierarchy_tree = NodePath("../VBoxContainer/Middle Area/Left Panel/MarginContainer2/Tree")
 
 [node name="VBoxContainer" type="VBoxContainer" parent="CanvasLayer/UI Container" unique_id=1515449353]
 layout_mode = 1
@@ -214,7 +219,7 @@ theme_override_constants/margin_bottom = 22
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Button Container2" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer2/Button Container" unique_id=684889253 node_paths=PackedStringArray("undo_button", "redo_button", "hierarchy_tree", "default_parent")]
+[node name="Button Container2" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer2/Button Container" unique_id=684889253 node_paths=PackedStringArray("undo_button", "redo_button", "default_parent")]
 custom_maximum_size = Vector2(116, -1)
 layout_mode = 2
 size_flags_horizontal = 3
@@ -222,7 +227,6 @@ theme_override_constants/separation = 10
 script = ExtResource("5_c2ibq")
 undo_button = NodePath("Undo")
 redo_button = NodePath("Redo")
-hierarchy_tree = NodePath("../../../../../../../../Middle Area/Left Panel/MarginContainer2/Tree")
 default_parent = NodePath("../../../../../../../../../../../Object Container")
 
 [node name="Undo" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer2/Button Container/Button Container2" unique_id=1466760073]

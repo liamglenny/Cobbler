@@ -1,4 +1,3 @@
 KNOWN BUGS:
-	Tool keybinds do not update tool UI
-		
+	
 REQUIRED FEATURES:	
