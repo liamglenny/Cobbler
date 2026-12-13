@@ -1,7 +1,4 @@
 KNOWN BUGS:
-	Scrolling the properties menu changes movement speed
+	Tool keybinds do not update tool UI
 		
 REQUIRED FEATURES:	
-	visual movement speed indicator
-	
-	move grid step information from properties to top bar

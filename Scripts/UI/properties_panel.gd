@@ -156,6 +156,7 @@ func _build_object_section(parent: Control) -> void:
 	var box := _add_section(parent, "Object")
 
 	_name_edit = LineEdit.new()
+	AeroUI.register_control(_name_edit)
 	_name_edit.text_submitted.connect(_apply_name)
 	_name_edit.focus_exited.connect(func(): _apply_name(_name_edit.text))
 	_add_row(box, "Name", _name_edit)
@@ -179,12 +180,14 @@ func _build_object_section(parent: Control) -> void:
 	var duplicate_button := Button.new()
 	duplicate_button.text = "Duplicate"
 	duplicate_button.clip_text = true
+	AeroUI.register_button(duplicate_button)
 	duplicate_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	duplicate_button.pressed.connect(_duplicate_target)
 	buttons.add_child(duplicate_button)
 	var delete_button := Button.new()
 	delete_button.text = "Delete"
 	delete_button.clip_text = true
+	AeroUI.register_button(delete_button)
 	delete_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	delete_button.pressed.connect(_delete_target)
 	buttons.add_child(delete_button)
@@ -205,6 +208,7 @@ func _build_material_section(parent: Control) -> void:
 	box.add_child(_material_label)
 
 	_search_edit = LineEdit.new()
+	AeroUI.register_control(_search_edit)
 	_search_edit.placeholder_text = "Search materials..."
 	_search_edit.clear_button_enabled = true
 	_search_edit.text_changed.connect(func(_text: String): _rebuild_library_list())
@@ -219,6 +223,7 @@ func _build_material_section(parent: Control) -> void:
 	var reload_button := Button.new()
 	reload_button.text = "Reload"
 	reload_button.clip_text = true
+	AeroUI.register_button(reload_button)
 	reload_button.tooltip_text = "Rescan the material folders for new files"
 	reload_button.pressed.connect(_reload_library)
 	filter_row.add_child(reload_button)
@@ -231,6 +236,7 @@ func _build_material_section(parent: Control) -> void:
 	var clear_button := Button.new()
 	clear_button.text = "Clear material"
 	clear_button.clip_text = true
+	AeroUI.register_button(clear_button)
 	clear_button.tooltip_text = "Remove the material and use the mesh's own"
 	clear_button.pressed.connect(_clear_material)
 	box.add_child(clear_button)
@@ -281,8 +287,9 @@ func _make_check(text: String) -> CheckBox:
 	var check := CheckBox.new()
 	check.text = text
 	check.clip_text = true  # Lets the panel shrink instead of growing to fit the text.
+	AeroUI.register_control(check)  # Glossy Aero checkbox icons.
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
-			"font_focus_color", "font_disabled_color", "checkbox_checked_color", "checkbox_unchecked_color"]:
+			"font_focus_color", "font_disabled_color"]:
 		check.add_theme_color_override(key, text_colour)
 	return check
 
@@ -291,6 +298,7 @@ func _make_option_button() -> OptionButton:
 	var option := OptionButton.new()
 	option.fit_to_longest_item = false  # Otherwise the button is as wide as its longest entry.
 	option.clip_text = true
+	AeroUI.register_control(option)  # Also themes the drop-down list.
 	return option
 
 
@@ -338,6 +346,7 @@ func _make_spin(min_value: float, max_value: float, step: float) -> SpinBox:
 	spin.step = step
 	spin.select_all_on_focus = true
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	AeroUI.register_control(spin)
 	spin.get_line_edit().add_theme_constant_override("minimum_character_width", 6)  # Scales with the font.
 	# Let go of the keyboard after Enter, so shortcuts like 1 / 2 / 3 work again straight away.
 	spin.get_line_edit().text_submitted.connect(func(_text: String): spin.get_line_edit().release_focus())
@@ -404,6 +413,7 @@ func _make_colour_button(undo_label: String) -> ColorPickerButton:
 	var button := ColorPickerButton.new()
 	button.edit_alpha = false  # Transparency has its own slider.
 	button.text = " "  # Gives the button a text-sized height that follows the font size.
+	AeroUI.register_control(button)  # Also themes the colour picker popup.
 	for preset in colour_presets:
 		button.get_picker().add_preset(preset)
 	# Everything done while the picker is open is one undo step.

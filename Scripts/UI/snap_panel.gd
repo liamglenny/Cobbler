@@ -91,6 +91,7 @@ func _add_snap(grid: GridContainer, text: String, tooltip: String, start_value: 
 	spin.select_all_on_focus = true
 	spin.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	spin.value = start_value
+	AeroUI.register_control(spin)
 	spin.get_line_edit().add_theme_constant_override("minimum_character_width", 5)  # Scales with the font.
 	# Let go of the keyboard after Enter, so shortcuts like 1 / 2 / 3 work again straight away.
 	spin.get_line_edit().text_submitted.connect(func(_text: String): spin.get_line_edit().release_focus())
@@ -113,8 +114,9 @@ func _align_labels() -> void:
 func _make_check(text: String) -> CheckBox:
 	var check := CheckBox.new()
 	check.text = text
+	AeroUI.register_control(check)  # Glossy Aero checkbox icons.
 	for key in ["font_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color",
-			"font_focus_color", "font_disabled_color", "checkbox_checked_color", "checkbox_unchecked_color"]:
+			"font_focus_color", "font_disabled_color"]:
 		check.add_theme_color_override(key, text_colour)
 	return check
 

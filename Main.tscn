@@ -249,7 +249,7 @@ font_size = 12
 layout_mode = 2
 script = ExtResource("6_j4qnp")
 font_size = 10
-gap = 0
+gap = 4
 row_gap = 0
 
 [node name="Spawn Primitive" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer2/Button Container" unique_id=528261608 node_paths=PackedStringArray("spawn_parent", "viewport_panel")]
