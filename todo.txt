@@ -17,3 +17,5 @@ REQUIRED FEATURES:
 
 GENERAL IMPROVEMENTS:
 	Make the object highlight be an outline, and make it either blink or have some other kind of shader on it.
+
+	Temporary lighting fix until render tab and lights are added
