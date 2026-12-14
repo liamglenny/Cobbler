@@ -34,7 +34,7 @@ func _process(delta: float) -> void:
 	var weight := 1.0 - exp(-transition_speed * delta)
 	var dead_buttons: Array = []
 
-	for btn: BaseButton in _tracked_buttons:
+	for btn in _tracked_buttons:
 		if not is_instance_valid(btn):
 			dead_buttons.append(btn)
 			continue

@@ -2,7 +2,7 @@ class_name MaterialLibrary
 extends RefCounted
 ## A big, easy-to-grow collection of materials for the properties panel.
 ##
-## Add materials by dropping files into a library folder (default: res://materials).
+## Add materials by dropping files into a library folder (default: res://Materials).
 ## Sub-folders become categories. Two kinds of files are picked up:
 ##   1. Material resources: .tres / .res / .material
 ##   2. Texture sets: image files that share a name and end in a map name, e.g.
@@ -36,6 +36,9 @@ static var _by_id: Dictionary = {}
 static var _registered: Array[Dictionary] = []
 static var _loaded := false
 
+## Goes up every time the list is rebuilt, so UI can notice and refresh itself.
+static var revision := 0
+
 
 ## Rescans every folder. Call this again after adding files while the game is running.
 static func reload() -> void:
@@ -55,12 +58,14 @@ static func reload() -> void:
 	for entry in _entries:
 		_by_id[entry["id"]] = entry
 	_loaded = true
+	revision += 1
 
 
 ## Adds a material from code, e.g. MaterialLibrary.register("Lava", my_material, "Special").
 static func register(material_name: String, material: Material, category: String = "Code") -> void:
 	_registered.append({"name": material_name, "category": category, "material": material})
 	_loaded = false
+	revision += 1
 
 
 ## Every entry: {id, name, category, kind, ...}. Sorted by category, then name.

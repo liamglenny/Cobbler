@@ -1,3 +1,19 @@
 KNOWN BUGS:
 	
 REQUIRED FEATURES:
+	New properties for editable objects:
+		Selectable - bool
+		Shape (add wedge and corner wedge, remove custom for now)
+		
+	File menu, prefrences menu
+	
+	File menu features:
+		Save project file
+		Load project file
+		
+		Export:
+			As Godot .tscn
+			As a standard 3D format such as OBJ
+
+GENERAL IMPROVEMENTS:
+	Make the object highlight be an outline, and make it either blink or have some other kind of shader on it.

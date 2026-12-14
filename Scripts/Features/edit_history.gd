@@ -126,6 +126,21 @@ static func record_property(label: String, object: Object, property: StringName,
 	commit_applied()
 
 
+## Gives an object a new material (null = none) as one undo step. `id` and `material_name` are the
+## library identity kept on the object; pass null for both when clearing.
+static func assign_material(object: EditableObject, new_material: Material, id: Variant, material_name: Variant, label: String = "Change Material") -> void:
+	var old_material := object.material_override
+	if new_material is BaseMaterial3D and old_material is BaseMaterial3D and object.get_meta("keep_color_on_material_change", true):
+		new_material.albedo_color = old_material.albedo_color
+	var old_id = object.get_meta("material_id", null)
+	var old_name = object.get_meta("material_name", null)
+	begin(label)
+	set_property(object, "material_override", old_material, new_material)
+	set_meta_value(object, "material_id", old_id, id)
+	set_meta_value(object, "material_name", old_name, material_name)
+	commit()
+
+
 ## Records that `node` was moved / rotated / scaled from `old_transform` to where it is now.
 ## With `merge`, quick repeated edits of the same thing (e.g. clicking a number's arrows) become one step.
 static func record_transform(label: String, node: Node3D, old_transform: Transform3D, merge: bool = false) -> void:
@@ -321,4 +336,3 @@ static func _fallback_parent() -> Node:
 		return default_parent
 	var scene_tree := Engine.get_main_loop() as SceneTree
 	return scene_tree.current_scene if scene_tree != null else null
-	

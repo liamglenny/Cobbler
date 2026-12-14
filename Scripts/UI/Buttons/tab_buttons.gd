@@ -1,7 +1,8 @@
 extends Control
 
 @export var tab_button_group: ButtonGroup
-@export var tab_container: TabContainer
+@export var tab_containers: Array[TabContainer] = []
+
 
 func _ready() -> void:
 	# Register all buttons in the group with the Aero UI script
@@ -15,6 +16,9 @@ func _ready() -> void:
 	if initial_tab:
 		_on_tab_selected(initial_tab)
 
+
 func _on_tab_selected(button: BaseButton) -> void:
-	# Match the button's sibling index in HBoxContainer to the TabContainer's page index
-	tab_container.current_tab = button.get_index()
+	var tab_index := button.get_index()
+	for container in tab_containers:
+		if is_instance_valid(container) and tab_index < container.get_tab_count():
+			container.current_tab = tab_index

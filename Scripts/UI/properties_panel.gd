@@ -7,7 +7,7 @@ extends ScrollContainer
 ## clicks on it would count as clicks on the 3D view.
 
 ## Folders scanned for materials (see material_library.gd).
-@export var material_folders: Array[String] = ["res://materials"]
+@export var material_folders: Array[String] = ["res://Materials"]
 ## How much of each row's width the text label takes; the control gets the rest.
 @export_range(0.1, 0.7, 0.05) var label_fraction: float = 0.4
 ## Font size for the whole panel (including its drop-down menus). 0 = use the project's default.
@@ -35,6 +35,7 @@ const MATERIAL_PROPERTIES := [
 ]
 
 var _target: EditableObject = null
+var _library_revision := 0
 var _refreshing := false
 var _rotation_cache := Vector3.ZERO  # Rotation in degrees, as the user last typed it.
 
@@ -69,6 +70,7 @@ var _material_option: OptionButton
 var _material_note: Label
 var _material_props: VBoxContainer
 var _colour_button: ColorPickerButton
+var _keep_color_check: CheckBox
 var _transparency_slider: HSlider
 var _metallic_slider: HSlider
 var _roughness_slider: HSlider
@@ -83,6 +85,7 @@ func _ready() -> void:
 	_apply_font_size()
 	MaterialLibrary.folders = material_folders
 	MaterialLibrary.reload()
+	_library_revision = MaterialLibrary.revision
 	_build_ui()
 	_refresh_categories()
 	_rebuild_library_list()
@@ -91,6 +94,10 @@ func _ready() -> void:
 
 
 func _process(_delta: float) -> void:
+	if MaterialLibrary.revision != _library_revision:  # Reloaded elsewhere (e.g. the bottom bar).
+		_refresh_categories()
+		_rebuild_library_list()
+		_library_revision = MaterialLibrary.revision
 	var selected := EditableObject.selected
 	if not is_instance_valid(selected):
 		selected = null
@@ -252,6 +259,11 @@ func _build_material_section(parent: Control) -> void:
 	_colour_button = _make_colour_button("Edit Colour")
 	_colour_button.color_changed.connect(_on_colour_changed)
 	_add_row(_material_props, "Colour", _colour_button)
+
+	_keep_color_check = _make_check("Keep colour")
+	_keep_color_check.tooltip_text = "Preserve the object's current colour when picking a different material"
+	_keep_color_check.toggled.connect(_on_keep_color_toggled)
+	_material_props.add_child(_keep_color_check)
 
 	_transparency_slider = _add_slider_row(_material_props, "Transparency", 0.0, 1.0, 0.01, _on_transparency_changed)
 	_metallic_slider = _add_slider_row(_material_props, "Metallic", 0.0, 1.0, 0.01, _on_metallic_changed)
@@ -477,6 +489,7 @@ func _refresh_material() -> void:
 
 	var has_alpha := view.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 	_colour_button.color = Color(view.albedo_color, 1.0)
+	_keep_color_check.set_pressed_no_signal(_target.get_meta("keep_color_on_material_change", true))
 	_set_slider(_transparency_slider, 1.0 - view.albedo_color.a if has_alpha else 0.0)
 	_set_slider(_metallic_slider, view.metallic)
 	_set_slider(_roughness_slider, view.roughness)
@@ -680,6 +693,15 @@ func _on_colour_changed(colour: Color) -> void:
 	_end_edit()
 
 
+func _on_keep_color_toggled(on: bool) -> void:
+	if _refreshing or not _has_target():
+		return
+	var old_value: bool = _target.get_meta("keep_color_on_material_change", true)
+	EditHistory.begin("Toggle Keep Colour")
+	EditHistory.set_meta_value(_target, "keep_color_on_material_change", old_value, on)
+	EditHistory.commit()
+
+
 func _on_transparency_changed(value: float) -> void:
 	if not _begin_edit("Edit Transparency"):
 		return
@@ -794,6 +816,7 @@ func _reload_library() -> void:
 		if _category_option.get_item_metadata(index) == previous:
 			_category_option.select(index)
 	_rebuild_library_list()
+	_library_revision = MaterialLibrary.revision  # So the change isn't handled a second time in _process.
 
 
 func _on_library_item_selected(index: int) -> void:
@@ -817,16 +840,7 @@ func _clear_material() -> void:
 ## `id` and `material_name` are null when clearing.
 func _change_material(new_material: Material, id: Variant, material_name: Variant, label: String) -> void:
 	_end_gesture()
-	var old_material := _target.material_override
-	var old_id = _target.get_meta("material_id", null)
-	var old_name = _target.get_meta("material_name", null)
-
-	_target.material_override = new_material
-	EditHistory.begin(label)
-	EditHistory.set_property(_target, "material_override", old_material, new_material)
-	EditHistory.set_meta_value(_target, "material_id", old_id, id)
-	EditHistory.set_meta_value(_target, "material_name", old_name, material_name)
-	EditHistory.commit()  # Runs the changes now, including the metadata ones.
+	EditHistory.assign_material(_target, new_material, id, material_name, label)
 	_refresh_material()
 
 
