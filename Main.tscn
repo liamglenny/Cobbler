@@ -271,11 +271,28 @@ visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="ColorRect" type="ColorRect" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Render Tab" unique_id=130551851]
-layout_mode = 0
-offset_right = 40.0
-offset_bottom = 40.0
-color = Color(0, 1, 1, 1)
+[node name="MarginContainer2" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Render Tab" unique_id=1417280329]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 22
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 22
+
+[node name="Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Render Tab/MarginContainer2" unique_id=663381065]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Label" type="Label" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 2/TabContainer/Render Tab/MarginContainer2/Button Container" unique_id=533803674]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0, 0, 0, 1)
+text = "Rendering will be added in a future update."
+horizontal_alignment = 1
 
 [node name="Control Bar 3" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar" unique_id=965886043]
 custom_maximum_size = Vector2(258, -1)
