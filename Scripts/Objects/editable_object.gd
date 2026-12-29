@@ -29,6 +29,9 @@ static var outline_color: Color = Color(0.784, 0.588, 0.196, 1.0)
 static var outline_width: float = 0.0035  ## Thickness as a fraction of viewport height.
 static var viewport_control: Control = null
 
+# ---- Object settings -------------------------------------------------------
+@export var selectable: bool = true  ## When false, the object can only be selected in the hierarchy.
+
 # ---- Shared state ----------------------------------------------------------
 static var selected: EditableObject = null
 static var _click_frame: int = -1
@@ -166,7 +169,7 @@ func _on_left_pressed() -> void:
 	var best_distance := INF
 	for node in get_tree().get_nodes_in_group(GROUP):
 		var object := node as EditableObject
-		if object == null:
+		if object == null or not object.selectable:
 			continue
 		var distance := object._ray_hit_distance(origin, direction)
 		if distance < best_distance:

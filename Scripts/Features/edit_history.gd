@@ -295,6 +295,7 @@ static func clone_node(source: Node3D) -> Node3D:
 		if original.material_override != null:
 			new_object.material_override = original.material_override.duplicate() as Material
 		new_object.cast_shadow = original.cast_shadow
+		new_object.selectable = original.selectable
 		for key in ["material_id", "material_name"]:
 			if original.has_meta(key):
 				new_object.set_meta(key, original.get_meta(key))

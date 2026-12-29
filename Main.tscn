@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://celrnvk4q6e7h" path="res://Scripts/UI/snap_panel.gd" id="6_j4qnp"]
 [ext_resource type="Script" uid="uid://b5fkp5y756pwe" path="res://Scripts/UI/move_speed_label.gd" id="7_fpfj3"]
 [ext_resource type="Script" uid="uid://ck18uofeohkw4" path="res://Scripts/Features/hierarchy_tree.gd" id="9_5vvyt"]
-[ext_resource type="Script" uid="uid://dvminwoe5ek50" path="res://Scripts/UI/properties_panel.gd" id="10_c6i3y"]
+[ext_resource type="Script" uid="uid://dvminwoe5ek50" path="res://Scripts/UI/inspector_panel.gd" id="10_c6i3y"]
 [ext_resource type="Script" uid="uid://b3dfd6awq3ja5" path="res://Scripts/Objects/editable_object.gd" id="10_wkp8b"]
 [ext_resource type="Script" uid="uid://c37rt0lgux76a" path="res://Scripts/UI/Aero/aero_panel.gd" id="14_sc1dx"]
 [ext_resource type="Texture2D" uid="uid://curp45q788qsb" path="res://UI/UI Textures/placeholder_gradient_2.tres" id="15_5tuhn"]
@@ -355,6 +355,7 @@ text = "Model"
 clip_text = true
 
 [node name="Render Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 3/MarginContainer2/Tab Button Container" unique_id=958780564]
+visible = false
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 12
@@ -608,3 +609,4 @@ transform = Transform3D(10, 0, 0, 0, 0.5, 0, 0, 0, 10, 0, -0.25, 0)
 material_override = SubResource("StandardMaterial3D_5tuhn")
 mesh = SubResource("BoxMesh_s2q7c")
 script = ExtResource("10_wkp8b")
+selectable = false

@@ -16,6 +16,4 @@ REQUIRED FEATURES:
 			As a standard 3D format such as OBJ
 
 GENERAL IMPROVEMENTS:
-	Make the object highlight be an outline, and make it either blink or have some other kind of shader on it.
-
 	Temporary lighting fix until render tab and lights are added

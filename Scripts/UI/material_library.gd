@@ -1,6 +1,6 @@
 class_name MaterialLibrary
 extends RefCounted
-## A big, easy-to-grow collection of materials for the properties panel.
+## A big, easy-to-grow collection of materials for the inspector panel.
 ##
 ## Add materials by dropping files into a library folder (default: res://Materials).
 ## Sub-folders become categories. Two kinds of files are picked up:

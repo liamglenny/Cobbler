@@ -1,5 +1,5 @@
 extends ScrollContainer
-## Properties panel for the selected EditableObject. Put this script on a ScrollContainer;
+## Inspector panel for the selected EditableObject. Put this script on a ScrollContainer;
 ## the whole interface is built in code, and it resizes to fit the ScrollContainer's width.
 ## Every edit made here can be undone (see edit_history.gd).
 ##
@@ -54,6 +54,7 @@ var _content: VBoxContainer
 # Object
 var _name_edit: LineEdit
 var _visible_check: CheckBox
+var _selectable_check: CheckBox
 var _shape_option: OptionButton
 var _shadow_check: CheckBox
 
@@ -181,6 +182,10 @@ func _build_object_section(parent: Control) -> void:
 	_visible_check = _make_check("Visible")
 	_visible_check.toggled.connect(_apply_visible)
 	box.add_child(_visible_check)
+
+	_selectable_check = _make_check("Selectable")
+	_selectable_check.toggled.connect(_apply_selectable)
+	box.add_child(_selectable_check)
 
 	var buttons := HBoxContainer.new()
 	box.add_child(buttons)
@@ -440,6 +445,7 @@ func _refresh_all(force_name: bool) -> void:
 	_refreshing = true
 	_refresh_name(force_name)
 	_visible_check.set_pressed_no_signal(_target.visible)
+	_selectable_check.set_pressed_no_signal(_target.selectable)
 	_shadow_check.set_pressed_no_signal(_target.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	_shape_option.select(_shape_index_of(_target.mesh))
 	_refresh_transform()
@@ -542,6 +548,13 @@ func _apply_visible(on: bool) -> void:
 		return
 	_target.visible = on
 	EditHistory.record_property("Toggle Visibility", _target, "visible", not on, on)
+
+
+func _apply_selectable(on: bool) -> void:
+	if _refreshing or not _has_target():
+		return
+	_target.selectable = on
+	EditHistory.record_property("Toggle Selectable", _target, "selectable", not on, on)
 
 
 func _apply_shadow(on: bool) -> void:

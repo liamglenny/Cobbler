@@ -332,7 +332,7 @@ func register_control(ctrl: Control) -> void:
 
 # Call this on any TextureRect panel:
 #   AeroUI.register_panel(self)                -> Outer frosted glass frame/toolbar
-#   AeroUI.register_panel(self, true, 8.0)     -> Brighter inner panel (Scene Tree / Properties)
+#   AeroUI.register_panel(self, true, 8.0)     -> Brighter inner panel (Scene Tree / Inspector)
 func register_panel(panel: TextureRect, is_inner_well: bool = false, radius_px: float = 8.0) -> void:
 	if not is_instance_valid(panel) or panel.has_meta("aero_panel_registered"):
 		return

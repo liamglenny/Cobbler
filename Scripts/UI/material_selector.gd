@@ -10,9 +10,9 @@ extends HBoxContainer
 ##
 ## Previews are drawn on demand, only for the materials currently on screen, so large libraries
 ## stay quick to open. The materials come from material_library.gd (the same list as the
-## properties panel), and the preview matching the selected object's material is highlighted.
+## inspector panel), and the preview matching the selected object's material is highlighted.
 
-## Folders to scan. Leave empty to use whatever the properties panel (or the library) already uses.
+## Folders to scan. Leave empty to use whatever the inspector panel (or the library) already uses.
 @export var material_folders: Array[String] = []
 ## Size of each preview picture in pixels. A tile is this plus twice the padding, tall.
 @export var thumbnail_size: int = 32
@@ -73,7 +73,7 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
-	if MaterialLibrary.revision != _seen_revision:  # Reloaded from here or from the properties panel.
+	if MaterialLibrary.revision != _seen_revision:  # Reloaded from here or from the inspector panel.
 		_refresh_categories()
 		_rebuild_tiles()
 	_sync_selection()
