@@ -25,15 +25,26 @@ static var rotate_snap: float = 15.0
 static var scale_snap: float = 0.25
 static var min_size: float = 0.05
 static var gizmo_screen_size: float = 0.15  ## Handle size relative to distance from the camera.
+static var outline_color: Color = Color(0.784, 0.588, 0.196, 1.0)
+static var outline_width: float = 0.0035  ## Thickness as a fraction of viewport height.
 static var viewport_control: Control = null
 
 # ---- Shared state ----------------------------------------------------------
 static var selected: EditableObject = null
 static var _click_frame: int = -1
-static var _highlight_material: StandardMaterial3D = null
+static var _outline_mask_material: ShaderMaterial = null
+static var _outline_hull_material: ShaderMaterial = null
 
 var _gizmo: TransformGizmo = null
-var _previous_overlay: Material = null
+var _outline_mask: MeshInstance3D = null
+var _outline_hull: MeshInstance3D = null
+var _outline_source_mesh: Mesh = null
+var _outline_baked_scale := Vector3.ZERO
+var _outline_base_positions := PackedVector3Array()
+var _outline_base_normals := PackedVector3Array()
+var _outline_tri_indices := PackedInt32Array()
+var _outline_vert_groups := PackedInt32Array()
+var _outline_group_count := 0
 
 var _dragging := false
 var _drag_handle: TransformGizmo.Handle = null
@@ -75,22 +86,29 @@ func select() -> void:
 	if is_instance_valid(selected):
 		selected._deselect()
 	selected = self
-	_previous_overlay = material_overlay
-	material_overlay = _get_highlight_material()
 	_gizmo = TransformGizmo.new()
 	_gizmo.top_level = true
 	add_child(_gizmo)
 	_gizmo.set_tool(current_tool)
+	_create_outline()
 	_update_gizmo()
 
 
 func _deselect() -> void:
 	_dragging = false
 	_drag_handle = null
+	_outline_mask = null
+	_outline_hull = null
+	_outline_source_mesh = null
+	_outline_baked_scale = Vector3.ZERO
+	_outline_base_positions.clear()
+	_outline_base_normals.clear()
+	_outline_tri_indices.clear()
+	_outline_vert_groups.clear()
+	_outline_group_count = 0
 	if _gizmo != null:
 		_gizmo.queue_free()
 		_gizmo = null
-	material_overlay = _previous_overlay
 	if selected == self:
 		selected = null
 
@@ -212,6 +230,7 @@ func _update_gizmo() -> void:
 	if use_local_space or current_tool == TransformGizmo.Tool.SCALE:
 		rotation_basis = global_basis.orthonormalized()
 	_gizmo.global_transform = Transform3D(rotation_basis * Basis.from_scale(Vector3.ONE * s), global_position)
+	_update_outline()
 
 
 # ---------------------------------------------------------------- dragging
@@ -303,11 +322,252 @@ func _update_drag() -> void:
 	_update_gizmo()
 
 
-static func _get_highlight_material() -> StandardMaterial3D:
-	if _highlight_material == null:
-		_highlight_material = StandardMaterial3D.new()
-		_highlight_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_highlight_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_highlight_material.albedo_color = Color(1.0, 0.85, 0.2, 0.25)
-	return _highlight_material
+# ---------------------------------------------------------------- outline
+
+func _create_outline() -> void:
+	# Parent both helper meshes to _gizmo so hierarchy_tree.gd and edit_history.gd ignore them
+	# and freeing _gizmo on deselect cleans them up automatically.
+	_outline_mask = MeshInstance3D.new()
+	_outline_mask.top_level = true
+	_outline_mask.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_outline_mask.material_override = _get_outline_mask_material()
+	_gizmo.add_child(_outline_mask)
+
+	_outline_hull = MeshInstance3D.new()
+	_outline_hull.top_level = true
+	_outline_hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_outline_hull.material_override = _get_outline_hull_material()
+	_gizmo.add_child(_outline_hull)
+
+
+func _update_outline() -> void:
+	if _outline_mask == null or _outline_hull == null:
+		return
+	var show_outline := is_visible_in_tree() and mesh != null
+	_outline_mask.visible = show_outline
+	_outline_hull.visible = show_outline
+	if not show_outline:
+		return
+
+	var hull_mat := _get_outline_hull_material()
+	hull_mat.set_shader_parameter("outline_color", outline_color)
+	hull_mat.set_shader_parameter("outline_width", outline_width)
+
+	var current_scale := Vector3(
+		global_basis.x.length(),
+		global_basis.y.length(),
+		global_basis.z.length()
+	)
+	if mesh != _outline_source_mesh:
+		_outline_source_mesh = mesh
+		_outline_mask.mesh = mesh
+		_cache_outline_source(mesh)
+		_outline_baked_scale = current_scale
+		_outline_hull.mesh = _build_outline_mesh(current_scale)
+	elif not current_scale.is_equal_approx(_outline_baked_scale):
+		_outline_baked_scale = current_scale
+		_outline_hull.mesh = _build_outline_mesh(current_scale)
+
+	_outline_mask.global_transform = global_transform
+	_outline_hull.global_transform = Transform3D(global_basis.orthonormalized(), global_position)
+	if _outline_hull.mesh == null:
+		_outline_mask.visible = false
+		_outline_hull.visible = false
+
+
+func _cache_outline_source(source_mesh: Mesh) -> void:
+	_outline_base_positions.clear()
+	_outline_base_normals.clear()
+	_outline_tri_indices.clear()
+	_outline_vert_groups.clear()
+	_outline_group_count = 0
+
+	var group_lookup := {}
+	var vert_offset := 0
+	for surface_idx in source_mesh.get_surface_count():
+		if source_mesh is ArrayMesh and (source_mesh as ArrayMesh).surface_get_primitive_type(surface_idx) != Mesh.PRIMITIVE_TRIANGLES:
+			continue
+		var arrays := source_mesh.surface_get_arrays(surface_idx)
+		if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+			continue
+		var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+		if positions.is_empty():
+			continue
+		var has_normals: bool = arrays[Mesh.ARRAY_NORMAL] != null and arrays[Mesh.ARRAY_NORMAL].size() == positions.size()
+		var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if has_normals else PackedVector3Array()
+
+		for i in positions.size():
+			var p := positions[i]
+			_outline_base_positions.append(p)
+			_outline_base_normals.append(normals[i] if has_normals else Vector3.ZERO)
+			var key := Vector3i((p * 10000.0).round())
+			var group_id: int
+			if group_lookup.has(key):
+				group_id = group_lookup[key]
+			else:
+				group_id = _outline_group_count
+				group_lookup[key] = group_id
+				_outline_group_count += 1
+			_outline_vert_groups.append(group_id)
+
+		var raw_indices = arrays[Mesh.ARRAY_INDEX]
+		if raw_indices != null and raw_indices.size() > 0:
+			var indices: PackedInt32Array = raw_indices
+			for idx in indices:
+				_outline_tri_indices.append(idx + vert_offset)
+		else:
+			for i in positions.size():
+				_outline_tri_indices.append(i + vert_offset)
+		vert_offset += positions.size()
+
+
+func _build_outline_mesh(object_scale: Vector3) -> ArrayMesh:
+	var vert_count := _outline_base_positions.size()
+	if _outline_tri_indices.size() < 3 or vert_count == 0 or _outline_group_count == 0:
+		return null
+
+	var sx := maxf(object_scale.x, 0.0001)
+	var sy := maxf(object_scale.y, 0.0001)
+	var sz := maxf(object_scale.z, 0.0001)
+	var scaled_positions := PackedVector3Array()
+	scaled_positions.resize(vert_count)
+	for i in vert_count:
+		var p := _outline_base_positions[i]
+		scaled_positions[i] = Vector3(p.x * sx, p.y * sy, p.z * sz)
+
+	# Accumulate angle-weighted face normals and distinct face normals per welded corner
+	# so sharp-edged meshes (boxes, cylinders, cones) and non-uniform scales extrude cleanly.
+	var group_sums := PackedVector3Array()
+	group_sums.resize(_outline_group_count)
+	group_sums.fill(Vector3.ZERO)
+	var group_unique: Array = []
+	group_unique.resize(_outline_group_count)
+	for g in _outline_group_count:
+		group_unique[g] = []
+
+	@warning_ignore("integer_division")
+	var tri_count := _outline_tri_indices.size() / 3
+	for t in tri_count:
+		var i0 := _outline_tri_indices[t * 3]
+		var i1 := _outline_tri_indices[t * 3 + 1]
+		var i2 := _outline_tri_indices[t * 3 + 2]
+		var p0 := scaled_positions[i0]
+		var p1 := scaled_positions[i1]
+		var p2 := scaled_positions[i2]
+		# Godot front faces use clockwise winding, so (p2 - p0) x (p1 - p0) points outward.
+		var face_normal := (p2 - p0).cross(p1 - p0)
+		if face_normal.length_squared() < 1e-12:
+			continue
+		face_normal = face_normal.normalized()
+
+		var avg_src_n := (_outline_base_normals[i0] + _outline_base_normals[i1] + _outline_base_normals[i2]) / 3.0
+		if avg_src_n.length_squared() > 1e-12:
+			var expected := Vector3(avg_src_n.x / sx, avg_src_n.y / sy, avg_src_n.z / sz)
+			if face_normal.dot(expected) < 0.0:
+				face_normal = -face_normal
+
+		var e01 := p1 - p0
+		var e02 := p2 - p0
+		var e12 := p2 - p1
+		var corners := [i0, i1, i2]
+		var angles := [
+			e01.angle_to(e02),
+			(-e01).angle_to(e12),
+			(-e02).angle_to(-e12),
+		]
+		for c in 3:
+			var g := _outline_vert_groups[corners[c]]
+			group_sums[g] += face_normal * angles[c]
+			var unique: Array = group_unique[g]
+			var is_duplicate := false
+			for existing_n in unique:
+				if (existing_n as Vector3).dot(face_normal) > 0.999:
+					is_duplicate = true
+					break
+			if not is_duplicate:
+				unique.append(face_normal)
+
+	var group_dirs := PackedVector3Array()
+	group_dirs.resize(_outline_group_count)
+	var group_min_dots := PackedFloat32Array()
+	group_min_dots.resize(_outline_group_count)
+	for g in _outline_group_count:
+		var unique: Array = group_unique[g]
+		var avg := group_sums[g]
+		if avg.length_squared() < 1e-12:
+			avg = unique[0] if not unique.is_empty() else Vector3.UP
+		avg = avg.normalized()
+		var min_dot := 1.0
+		for existing_n in unique:
+			min_dot = minf(min_dot, avg.dot(existing_n as Vector3))
+		group_dirs[g] = avg
+		group_min_dots[g] = clampf(min_dot, 0.25, 1.0)
+
+	var out_normals := PackedVector3Array()
+	out_normals.resize(vert_count)
+	var out_colors := PackedColorArray()
+	out_colors.resize(vert_count)
+	for i in vert_count:
+		var g := _outline_vert_groups[i]
+		out_normals[i] = group_dirs[g]
+		out_colors[i] = Color(group_min_dots[g], 0.0, 0.0, 1.0)
+
+	var out_arrays := []
+	out_arrays.resize(Mesh.ARRAY_MAX)
+	out_arrays[Mesh.ARRAY_VERTEX] = scaled_positions
+	out_arrays[Mesh.ARRAY_NORMAL] = out_normals
+	out_arrays[Mesh.ARRAY_COLOR] = out_colors
+	out_arrays[Mesh.ARRAY_INDEX] = _outline_tri_indices
+	var outline_mesh := ArrayMesh.new()
+	outline_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+	return outline_mesh
+
+
+static func _get_outline_mask_material() -> ShaderMaterial:
+	if _outline_mask_material == null:
+		var shader := Shader.new()
+		shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+stencil_mode write, compare_always, 1;
+
+void fragment() {
+	ALPHA = 0.0;
+}
+"""
+		_outline_mask_material = ShaderMaterial.new()
+		_outline_mask_material.shader = shader
+		_outline_mask_material.render_priority = 50
+	return _outline_mask_material
+
+
+static func _get_outline_hull_material() -> ShaderMaterial:
+	if _outline_hull_material == null:
+		var shader := Shader.new()
+		shader.code = """
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, depth_test_disabled, cull_disabled;
+stencil_mode read, compare_not_equal, 1;
+
+uniform vec4 outline_color : source_color = vec4(0.29, 0.66, 0.91, 1.0);
+uniform float outline_width = 0.0035;
+
+void vertex() {
+	float dist = PROJECTION_MATRIX[3][3] == 0.0
+		? clamp(-(MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).z, 0.05, 1000.0)
+		: 1.0;
+	float screen_world_height = (2.0 / max(abs(PROJECTION_MATRIX[1][1]), 0.001)) * dist;
+	float miter = 1.0 / max(COLOR.r, 0.25);
+	VERTEX += NORMAL * (screen_world_height * outline_width * miter);
+}
+
+void fragment() {
+	ALBEDO = outline_color.rgb;
+	ALPHA = outline_color.a;
+}
+"""
+		_outline_hull_material = ShaderMaterial.new()
+		_outline_hull_material.shader = shader
+		_outline_hull_material.render_priority = 51
+	return _outline_hull_material
 	
