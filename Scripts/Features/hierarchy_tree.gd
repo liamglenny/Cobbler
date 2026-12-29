@@ -22,7 +22,8 @@ var _collapsed: Dictionary = {}      # instance id -> bool
 var _building := false
 var _syncing := false
 var _rebuild_queued := false
-var _last_selected_id := 0
+var _last_selection_version := -1
+var _tree_sync_queued := false
 var _pending_select: Node = null
 
 var _menu: PopupMenu
@@ -34,7 +35,7 @@ var _group_icon: Texture2D
 
 func _ready() -> void:
 	hide_root = true
-	select_mode = Tree.SELECT_SINGLE
+	select_mode = Tree.SELECT_MULTI
 	allow_rmb_select = true
 	drop_mode_flags = Tree.DROP_MODE_ON_ITEM | Tree.DROP_MODE_INBETWEEN
 
@@ -55,7 +56,7 @@ func _ready() -> void:
 	_menu.id_pressed.connect(_on_menu_id_pressed)
 	add_child(_menu)
 
-	item_selected.connect(_on_item_selected)
+	multi_selected.connect(_on_multi_selected)
 	item_activated.connect(rename_selected)
 	item_collapsed.connect(_on_item_collapsed)
 	item_mouse_selected.connect(_on_item_mouse_selected)
@@ -81,17 +82,23 @@ func _exit_tree() -> void:
 
 func _process(_delta: float) -> void:
 	# Mirror selection made in the 3D view.
-	var selected := EditableObject.selected
-	var id := selected.get_instance_id() if is_instance_valid(selected) else 0
-	if id == _last_selected_id:
+	if EditableObject.selection_version == _last_selection_version:
 		return
-	_last_selected_id = id
-	if id != 0:
-		_select_row(selected)
+	_last_selection_version = EditableObject.selection_version
+	var selected_objs := EditableObject.get_selected_objects()
+	if not selected_objs.is_empty():
+		_select_rows(selected_objs, EditableObject.selected)
 	else:
-		var current := _node_of(get_selected())
-		if current == null or current is EditableObject:
+		var nodes := get_selected_nodes()
+		var has_group := false
+		for n in nodes:
+			if not (n is EditableObject):
+				has_group = true
+				break
+		if not has_group:
+			_syncing = true
 			deselect_all()
+			_syncing = false
 
 
 func _gui_input(event: InputEvent) -> void:
@@ -112,6 +119,18 @@ func get_selected_node() -> Node:
 	return _node_of(get_selected())
 
 
+## All nodes whose rows are selected in the tree.
+func get_selected_nodes() -> Array[Node]:
+	var result: Array[Node] = []
+	var item := get_next_selected(null)
+	while item != null:
+		var node := _node_of(item)
+		if node != null:
+			result.append(node)
+		item = get_next_selected(item)
+	return result
+
+
 ## Creates an empty Node3D group. It goes inside the selected group, next to the selected
 ## object, or at the top of the container if nothing is selected.
 func create_group(group_name: String = "Group") -> Node3D:
@@ -130,10 +149,11 @@ func create_group(group_name: String = "Group") -> Node3D:
 
 
 func delete_selected() -> void:
-	var node := _node_of(get_selected())
-	if node == null or node == container:
+	var nodes := get_selected_nodes()
+	nodes.erase(container)
+	if nodes.is_empty():
 		return
-	EditHistory.delete_node(node)
+	EditHistory.delete_nodes(nodes)
 	_queue_rebuild()
 
 
@@ -174,7 +194,7 @@ func _rebuild() -> void:
 		EditableObject.deselect_all()
 		_select_row(_pending_select)
 	_pending_select = null
-	_last_selected_id = -1  # Forces _process to re-sync the selection highlight.
+	_last_selection_version = -1  # Forces _process to re-sync the selection highlight.
 
 
 func _add_children(node: Node, parent_item: TreeItem) -> void:
@@ -192,9 +212,9 @@ func _add_children(node: Node, parent_item: TreeItem) -> void:
 		_add_children(child, item)
 
 
-## Type filter: gizmo handles are Node3Ds too, but must never show up in the tree.
+## Type filter: gizmo and outline helper nodes must never show up in the tree.
 func _is_listable(node: Node) -> bool:
-	return node is Node3D and not node is TransformGizmo
+	return node is Node3D and not node is TransformGizmo and not node.has_meta("editor_helper")
 
 
 func _is_under_container(node: Node) -> bool:
@@ -225,31 +245,45 @@ func _node_of(item: TreeItem) -> Node:
 
 
 func _select_row(node: Node) -> void:
-	var item: TreeItem = _items.get(node)
-	if item == null:
-		return
+	_select_rows([node], node)
+
+
+func _select_rows(nodes: Array, scroll_to: Node = null) -> void:
 	_syncing = true
-	var ancestor := item.get_parent()
-	while ancestor != null:
-		ancestor.collapsed = false
-		ancestor = ancestor.get_parent()
-	item.select(0)
-	scroll_to_item(item)
+	deselect_all()
+	for node in nodes:
+		var item: TreeItem = _items.get(node)
+		if item == null:
+			continue
+		var ancestor := item.get_parent()
+		while ancestor != null:
+			ancestor.collapsed = false
+			ancestor = ancestor.get_parent()
+		item.select(0)
+	if scroll_to != null and _items.has(scroll_to):
+		scroll_to_item(_items[scroll_to])
 	_syncing = false
 
 
 # ---------------------------------------------------------------- selection / signals
 
-func _on_item_selected() -> void:
+func _on_multi_selected(_item: TreeItem, _column: int, _selected: bool) -> void:
+	if _syncing or _building or _tree_sync_queued:
+		return
+	_tree_sync_queued = true
+	_sync_from_tree.call_deferred()
+
+
+func _sync_from_tree() -> void:
+	_tree_sync_queued = false
 	if _syncing:
 		return
-	var node := _node_of(get_selected())
-	if node is EditableObject:
-		(node as EditableObject).select()
-	else:
-		EditableObject.deselect_all()
-	var selected := EditableObject.selected
-	_last_selected_id = selected.get_instance_id() if is_instance_valid(selected) else 0
+	var objects: Array[EditableObject] = []
+	for node in get_selected_nodes():
+		if node is EditableObject:
+			objects.append(node as EditableObject)
+	EditableObject.set_selected_objects(objects)
+	_last_selection_version = EditableObject.selection_version
 
 
 func _on_item_collapsed(item: TreeItem) -> void:

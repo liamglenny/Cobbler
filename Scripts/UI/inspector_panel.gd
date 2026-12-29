@@ -34,7 +34,9 @@ const MATERIAL_PROPERTIES := [
 	"emission_energy_multiplier", "uv1_scale", "uv1_triplanar", "uv1_world_triplanar",
 ]
 
-var _target: EditableObject = null
+var _target: EditableObject = null  # Primary selected object (used for displayed values).
+var _targets: Array[EditableObject] = []
+var _selection_version := -1
 var _library_revision := 0
 var _refreshing := false
 var _rotation_cache := Vector3.ZERO  # Rotation in degrees, as the user last typed it.
@@ -44,12 +46,11 @@ var _rotation_cache := Vector3.ZERO  # Rotation in degrees, as the user last typ
 var _gesture_active := false
 var _gesture_manual := false  # Started by a drag / colour popup (ends when that ends), not by one change.
 var _gesture_label := ""
-var _gesture_target: EditableObject = null
-var _gesture_material: Material = null
-var _gesture_snapshot := {}
+var _gesture_entries: Array[Dictionary] = []
 
 var _empty_label: Label
 var _content: VBoxContainer
+var _selection_label: Label
 
 # Object
 var _name_edit: LineEdit
@@ -90,7 +91,7 @@ func _ready() -> void:
 	_build_ui()
 	_refresh_categories()
 	_rebuild_library_list()
-	_set_target(null)
+	_set_targets([])
 	EditHistory.history().version_changed.connect(_on_history_changed)
 
 
@@ -99,12 +100,10 @@ func _process(_delta: float) -> void:
 		_refresh_categories()
 		_rebuild_library_list()
 		_library_revision = MaterialLibrary.revision
-	var selected := EditableObject.selected
-	if not is_instance_valid(selected):
-		selected = null
-	if selected != _target:
-		_set_target(selected)
-	elif _target != null:
+	if EditableObject.selection_version != _selection_version:
+		_selection_version = EditableObject.selection_version
+		_set_targets(EditableObject.get_selected_objects())
+	elif _has_target():
 		_refreshing = true
 		_refresh_transform()
 		_refresh_name(false)
@@ -118,17 +117,31 @@ func _apply_font_size() -> void:
 	theme.default_font_size = font_size if font_size > 0 else -1
 
 
-func _set_target(new_target: EditableObject) -> void:
+func _set_targets(new_targets: Array[EditableObject]) -> void:
 	_end_gesture()
-	_target = new_target
+	_targets = []
+	for obj in new_targets:
+		if is_instance_valid(obj):
+			_targets.append(obj)
+	_target = _targets[_targets.size() - 1] if not _targets.is_empty() else null
 	_empty_label.visible = _target == null
 	_content.visible = _target != null
+	if _selection_label != null:
+		_selection_label.visible = _targets.size() > 1
+		_selection_label.text = "%d objects selected" % _targets.size()
 	if _target != null:
 		_refresh_all(true)
 
 
 func _has_target() -> bool:
-	return _target != null and is_instance_valid(_target)
+	var valid: Array[EditableObject] = []
+	for obj in _targets:
+		if is_instance_valid(obj):
+			valid.append(obj)
+	_targets = valid
+	if not is_instance_valid(_target) or not _targets.has(_target):
+		_target = _targets[_targets.size() - 1] if not _targets.is_empty() else null
+	return _target != null
 
 
 ## Undo / redo (or any other recorded edit) happened: show the object's current state.
@@ -154,6 +167,11 @@ func _build_ui() -> void:
 	_content = VBoxContainer.new()
 	_content.add_theme_constant_override("separation", 6)
 	root.add_child(_content)
+
+	_selection_label = _make_label("")
+	_selection_label.add_theme_color_override("font_color", heading_colour)
+	_selection_label.visible = false
+	_content.add_child(_selection_label)
 
 	_build_object_section(_content)
 	_build_transform_section(_content)
@@ -447,16 +465,39 @@ func _refresh_all(force_name: bool) -> void:
 	_visible_check.set_pressed_no_signal(_target.visible)
 	_selectable_check.set_pressed_no_signal(_target.selectable)
 	_shadow_check.set_pressed_no_signal(_target.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
-	_shape_option.select(_shape_index_of(_target.mesh))
+	var shape_idx := _shape_index_of(_target.mesh)
+	var mixed_shape := false
+	for obj in _targets:
+		if _shape_index_of(obj.mesh) != shape_idx:
+			mixed_shape = true
+			break
+	if mixed_shape:
+		_shape_option.select(-1)
+		_shape_option.text = "Multiple shapes"
+	else:
+		_shape_option.select(shape_idx)
 	_refresh_transform()
 	_refreshing = false
 	_refresh_material()
 
 
 func _refresh_name(force: bool) -> void:
+	if not force and _name_edit.has_focus():
+		return
 	var current_name := String(_target.name)
-	if (force or not _name_edit.has_focus()) and _name_edit.text != current_name:
-		_name_edit.text = current_name
+	var mixed := false
+	for obj in _targets:
+		if String(obj.name) != current_name:
+			mixed = true
+			break
+	if mixed:
+		_name_edit.placeholder_text = "Multiple values"
+		if _name_edit.text != "":
+			_name_edit.text = ""
+	else:
+		_name_edit.placeholder_text = ""
+		if _name_edit.text != current_name:
+			_name_edit.text = current_name
 
 
 func _refresh_transform() -> void:
@@ -483,12 +524,16 @@ func _refresh_material() -> void:
 	var was_refreshing := _refreshing
 	_refreshing = true
 
-	var current := _target.material_override
-	var editable := current == null or current is BaseMaterial3D
-	_material_props.visible = editable
-	_material_note.visible = not editable
+	var any_editable := false
+	for obj in _targets:
+		if obj.material_override == null or obj.material_override is BaseMaterial3D:
+			any_editable = true
+			break
+	_material_props.visible = any_editable
+	_material_note.visible = not any_editable
 	_refresh_material_label()
 
+	var current := _target.material_override
 	var view := current as BaseMaterial3D
 	if view == null:
 		view = StandardMaterial3D.new()  # Shows the defaults while no material is set.
@@ -510,16 +555,29 @@ func _refresh_material() -> void:
 
 
 func _refresh_material_label() -> void:
-	var material_name := "None (mesh default)"
-	if _target.material_override != null:
-		material_name = String(_target.get_meta("material_name", "Custom"))
+	var material_name := _material_name_of(_target)
+	for obj in _targets:
+		if _material_name_of(obj) != material_name:
+			_material_label.text = "Material: Multiple"
+			return
 	_material_label.text = "Material: " + material_name
 
 
-## Shows the object's library material in the dropdown, or a prompt if it has none (or it's filtered out).
+func _material_name_of(obj: EditableObject) -> String:
+	if obj.material_override == null:
+		return "None (mesh default)"
+	return String(obj.get_meta("material_name", "Custom"))
+
+
+## Shows the shared library material in the dropdown, or a prompt if none / mixed / filtered out.
 func _select_current_in_dropdown() -> void:
 	if _has_target():
-		var id: String = _target.get_meta("material_id", "")
+		var id: String = _target.get_meta("material_id", "") if _target.material_override != null else ""
+		for obj in _targets:
+			var other_id: String = obj.get_meta("material_id", "") if obj.material_override != null else ""
+			if other_id != id:
+				id = ""
+				break
 		if id != "":
 			for index in _material_option.item_count:
 				if _material_option.get_item_metadata(index) == id:
@@ -535,10 +593,18 @@ func _apply_name(new_name: String) -> void:
 	if _refreshing or not _has_target():
 		return
 	var clean := new_name.strip_edges().validate_node_name()
-	if clean != "" and clean != String(_target.name):
-		var old_name := _target.name
-		_target.name = clean  # Godot adds a number if a sibling already uses the name.
-		EditHistory.record_property("Rename", _target, "name", old_name, _target.name)
+	if clean != "":
+		var changed: Array[Dictionary] = []
+		for obj in _targets:
+			if clean != String(obj.name):
+				var old_name := obj.name
+				obj.name = clean  # Godot adds a number if a sibling already uses the name.
+				changed.append({"obj": obj, "old": old_name, "new": obj.name})
+		if not changed.is_empty():
+			EditHistory.begin("Rename")
+			for entry in changed:
+				EditHistory.set_property(entry["obj"], "name", entry["old"], entry["new"])
+			EditHistory.commit_applied()
 	_name_edit.release_focus()
 	_refresh_name(true)
 
@@ -546,66 +612,103 @@ func _apply_name(new_name: String) -> void:
 func _apply_visible(on: bool) -> void:
 	if _refreshing or not _has_target():
 		return
-	_target.visible = on
-	EditHistory.record_property("Toggle Visibility", _target, "visible", not on, on)
+	var changed: Array[Dictionary] = []
+	for obj in _targets:
+		if obj.visible != on:
+			changed.append({"obj": obj, "old": obj.visible})
+			obj.visible = on
+	if not changed.is_empty():
+		EditHistory.begin("Toggle Visibility")
+		for entry in changed:
+			EditHistory.set_property(entry["obj"], "visible", entry["old"], on)
+		EditHistory.commit_applied()
 
 
 func _apply_selectable(on: bool) -> void:
 	if _refreshing or not _has_target():
 		return
-	_target.selectable = on
-	EditHistory.record_property("Toggle Selectable", _target, "selectable", not on, on)
+	var changed: Array[Dictionary] = []
+	for obj in _targets:
+		if obj.selectable != on:
+			changed.append({"obj": obj, "old": obj.selectable})
+			obj.selectable = on
+	if not changed.is_empty():
+		EditHistory.begin("Toggle Selectable")
+		for entry in changed:
+			EditHistory.set_property(entry["obj"], "selectable", entry["old"], on)
+		EditHistory.commit_applied()
 
 
 func _apply_shadow(on: bool) -> void:
 	if _refreshing or not _has_target():
 		return
-	var old_setting := _target.cast_shadow
 	var new_setting := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if on else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_target.cast_shadow = new_setting
-	EditHistory.record_property("Toggle Shadows", _target, "cast_shadow", old_setting, new_setting)
+	var changed: Array[Dictionary] = []
+	for obj in _targets:
+		if obj.cast_shadow != new_setting:
+			changed.append({"obj": obj, "old": obj.cast_shadow})
+			obj.cast_shadow = new_setting
+	if not changed.is_empty():
+		EditHistory.begin("Toggle Shadows")
+		for entry in changed:
+			EditHistory.set_property(entry["obj"], "cast_shadow", entry["old"], new_setting)
+		EditHistory.commit_applied()
 
 
 func _apply_shape(index: int) -> void:
 	if _refreshing or not _has_target():
 		return
 	if index > 6:  # "Custom" can't be chosen, it just describes imported meshes.
-		_shape_option.select(_shape_index_of(_target.mesh))
+		_refresh_all(false)
 		return
-	var old_mesh := _target.mesh
-	var old_transform := _target.global_transform
-	var current_size := _get_world_size()
-	_target.mesh = _make_shape_mesh(index)
-	_apply_world_size(current_size)  # Keep the object the same size when the shape changes.
-
 	EditHistory.begin("Change Shape")
-	EditHistory.set_property(_target, "mesh", old_mesh, _target.mesh)
-	EditHistory.set_property(_target, "global_transform", old_transform, _target.global_transform)
+	for obj in _targets:
+		var old_mesh := obj.mesh
+		var old_transform := obj.global_transform
+		var current_size := _get_world_size_of(obj)
+		obj.mesh = _make_shape_mesh(index)
+		_apply_world_size_to(obj, current_size)  # Keep each object the same size when the shape changes.
+		EditHistory.set_property(obj, "mesh", old_mesh, obj.mesh)
+		EditHistory.set_property(obj, "global_transform", old_transform, obj.global_transform)
 	EditHistory.commit_applied()
 
 
 func _on_position_axis(axis: int, value: float) -> void:
-	var old_transform := _target.global_transform
-	var new_position := _target.global_position
-	new_position[axis] = value
-	_target.global_position = new_position
-	EditHistory.record_transform("Edit Position", _target, old_transform, true)
+	if not _has_target():
+		return
+	var entries: Array = []
+	for obj in _targets:
+		entries.append({"node": obj, "old_transform": obj.global_transform})
+		var new_position := obj.global_position
+		new_position[axis] = value
+		obj.global_position = new_position
+	EditHistory.record_transforms("Edit Position", entries, true)
 
 
 func _on_rotation_axis(axis: int, value: float) -> void:
-	var old_transform := _target.global_transform
+	if not _has_target():
+		return
 	_rotation_cache[axis] = value
-	var scale_vector := _target.global_basis.get_scale()
-	_target.global_basis = Basis.from_euler(_deg_to_rad_vec(_rotation_cache)) * Basis.from_scale(scale_vector)
-	EditHistory.record_transform("Edit Rotation", _target, old_transform, true)
+	var entries: Array = []
+	for obj in _targets:
+		entries.append({"node": obj, "old_transform": obj.global_transform})
+		var scale_vector := obj.global_basis.get_scale()
+		var euler_deg := _rotation_cache if _targets.size() == 1 else _rad_to_deg_vec(obj.global_basis.orthonormalized().get_euler())
+		euler_deg[axis] = value
+		obj.global_basis = Basis.from_euler(_deg_to_rad_vec(euler_deg)) * Basis.from_scale(scale_vector)
+	EditHistory.record_transforms("Edit Rotation", entries, true)
 
 
 func _on_size_axis(axis: int, value: float) -> void:
-	var old_transform := _target.global_transform
-	var new_size := _get_world_size()
-	new_size[axis] = value
-	_apply_world_size(new_size)
-	EditHistory.record_transform("Edit Size", _target, old_transform, true)
+	if not _has_target():
+		return
+	var entries: Array = []
+	for obj in _targets:
+		entries.append({"node": obj, "old_transform": obj.global_transform})
+		var new_size := _get_world_size_of(obj)
+		new_size[axis] = value
+		_apply_world_size_to(obj, new_size)
+	EditHistory.record_transforms("Edit Size", entries, true)
 
 
 # ---------------------------------------------------------------- material edits and undo "gestures"
@@ -639,87 +742,110 @@ func _begin_gesture(label: String, manual: bool) -> void:
 	_gesture_active = true
 	_gesture_manual = manual
 	_gesture_label = label
-	_gesture_target = _target
-	_gesture_material = _target.material_override
-	_gesture_snapshot = {}
-	var base := _gesture_material as BaseMaterial3D
-	if base != null:
-		for property in MATERIAL_PROPERTIES:
-			_gesture_snapshot[property] = base.get(property)
+	_gesture_entries.clear()
+	for obj in _targets:
+		var mat := obj.material_override
+		var snapshot := {}
+		var base := mat as BaseMaterial3D
+		if base != null:
+			for property in MATERIAL_PROPERTIES:
+				snapshot[property] = base.get(property)
+		_gesture_entries.append({
+			"target": obj,
+			"initial_material": mat,
+			"snapshot": snapshot,
+		})
 
 
-## Compares the material with how it was when the gesture began and records the difference
-## as one undo step.
+## Compares each target's material with how it was when the gesture began and records all
+## differences as one undo step.
 func _end_gesture() -> void:
 	if not _gesture_active:
 		return
 	_gesture_active = false
-	var target := _gesture_target
-	_gesture_target = null
-	if not is_instance_valid(target):
-		return
+	var entries := _gesture_entries.duplicate()
+	_gesture_entries.clear()
 
-	var current := target.material_override
-	if current != _gesture_material:
-		# The edit had to create a material first.
-		EditHistory.begin(_gesture_label)
-		EditHistory.set_property(target, "material_override", _gesture_material, current)
-		EditHistory.set_meta_value(target, "material_name", null, target.get_meta("material_name", null))
-		EditHistory.commit_applied()
-		return
+	var pending_mats: Array[Dictionary] = []
+	var pending_props: Array[Dictionary] = []
+	for entry in entries:
+		var target: EditableObject = entry["target"]
+		if not is_instance_valid(target):
+			continue
+		var initial_material: Material = entry["initial_material"]
+		var current := target.material_override
+		if current != initial_material:
+			pending_mats.append({
+				"target": target,
+				"old_material": initial_material,
+				"new_material": current,
+				"new_name": target.get_meta("material_name", null),
+			})
+			continue
+		var base := current as BaseMaterial3D
+		if base == null:
+			continue
+		var snapshot: Dictionary = entry["snapshot"]
+		for property in snapshot:
+			var now = base.get(property)
+			if now != snapshot[property]:
+				pending_props.append({"base": base, "property": property, "old": snapshot[property], "new": now})
 
-	var base := current as BaseMaterial3D
-	if base == null:
-		return
-	var changes := {}
-	for property in _gesture_snapshot:
-		var now = base.get(property)
-		if now != _gesture_snapshot[property]:
-			changes[property] = now
-	if changes.is_empty():
+	if pending_mats.is_empty() and pending_props.is_empty():
 		return
 	EditHistory.begin(_gesture_label)
-	for property in changes:
-		EditHistory.set_property(base, property, _gesture_snapshot[property], changes[property])
+	for item in pending_mats:
+		EditHistory.set_property(item["target"], "material_override", item["old_material"], item["new_material"])
+		EditHistory.set_meta_value(item["target"], "material_name", null, item["new_name"])
+	for item in pending_props:
+		EditHistory.set_property(item["base"], item["property"], item["old"], item["new"])
 	EditHistory.commit_applied()
 
 
-## The object's BaseMaterial3D, creating a plain one first if it has none.
-## Returns null if it uses some other kind of material (e.g. a shader).
-func _edit_material() -> BaseMaterial3D:
+## Returns the editable BaseMaterial3D for every selected object, creating a plain one first
+## for any object that has none. Skips objects with non-BaseMaterial3D shaders.
+func _edit_materials() -> Array[BaseMaterial3D]:
+	var result: Array[BaseMaterial3D] = []
 	if not _has_target():
-		return null
-	if _target.material_override == null:
-		_target.material_override = StandardMaterial3D.new()
-		_target.set_meta("material_name", "Custom")
+		return result
+	var created_any := false
+	for obj in _targets:
+		if obj.material_override == null:
+			obj.material_override = StandardMaterial3D.new()
+			obj.set_meta("material_name", "Custom")
+			created_any = true
+		var base := obj.material_override as BaseMaterial3D
+		if base != null:
+			result.append(base)
+	if created_any:
 		_refresh_material_label()
-	return _target.material_override as BaseMaterial3D
+	return result
 
 
 func _on_colour_changed(colour: Color) -> void:
 	if not _begin_edit("Edit Colour"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
-		colour.a = edited_material.albedo_color.a
-		edited_material.albedo_color = colour
+	for edited_material in _edit_materials():
+		var next_colour := colour
+		next_colour.a = edited_material.albedo_color.a
+		edited_material.albedo_color = next_colour
 	_end_edit()
 
 
 func _on_keep_color_toggled(on: bool) -> void:
 	if _refreshing or not _has_target():
 		return
-	var old_value: bool = _target.get_meta("keep_color_on_material_change", true)
 	EditHistory.begin("Toggle Keep Colour")
-	EditHistory.set_meta_value(_target, "keep_color_on_material_change", old_value, on)
+	for obj in _targets:
+		var old_value: bool = obj.get_meta("keep_color_on_material_change", true)
+		EditHistory.set_meta_value(obj, "keep_color_on_material_change", old_value, on)
 	EditHistory.commit()
 
 
 func _on_transparency_changed(value: float) -> void:
 	if not _begin_edit("Edit Transparency"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		var colour := edited_material.albedo_color
 		colour.a = 1.0 - value
 		edited_material.albedo_color = colour
@@ -733,8 +859,7 @@ func _on_transparency_changed(value: float) -> void:
 func _on_metallic_changed(value: float) -> void:
 	if not _begin_edit("Edit Metallic"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.metallic = value
 	_end_edit()
 
@@ -742,8 +867,7 @@ func _on_metallic_changed(value: float) -> void:
 func _on_roughness_changed(value: float) -> void:
 	if not _begin_edit("Edit Roughness"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.roughness = value
 	_end_edit()
 
@@ -751,8 +875,7 @@ func _on_roughness_changed(value: float) -> void:
 func _on_emission_toggled(on: bool) -> void:
 	if not _begin_edit("Toggle Glow"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.emission_enabled = on
 	_end_edit()
 
@@ -760,8 +883,7 @@ func _on_emission_toggled(on: bool) -> void:
 func _on_emission_colour_changed(colour: Color) -> void:
 	if not _begin_edit("Edit Glow Colour"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.emission = colour
 	_end_edit()
 
@@ -769,8 +891,7 @@ func _on_emission_colour_changed(colour: Color) -> void:
 func _on_emission_energy_changed(value: float) -> void:
 	if not _begin_edit("Edit Glow Energy"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.emission_energy_multiplier = value
 	_end_edit()
 
@@ -778,8 +899,7 @@ func _on_emission_energy_changed(value: float) -> void:
 func _on_texture_scale_changed(value: float) -> void:
 	if not _begin_edit("Edit Texture Scale"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.uv1_scale = Vector3.ONE * value
 	_end_edit()
 
@@ -787,8 +907,7 @@ func _on_texture_scale_changed(value: float) -> void:
 func _on_world_tiling_toggled(on: bool) -> void:
 	if not _begin_edit("Toggle World-space Tiling"):
 		return
-	var edited_material := _edit_material()
-	if edited_material != null:
+	for edited_material in _edit_materials():
 		edited_material.uv1_triplanar = on
 		edited_material.uv1_world_triplanar = on
 	_end_edit()
@@ -836,24 +955,20 @@ func _on_library_item_selected(index: int) -> void:
 	if not _has_target():
 		return
 	var id: String = _material_option.get_item_metadata(index)
-	var new_material := MaterialLibrary.create_material(id)
-	if new_material == null:
-		push_warning("Could not create material: " + id)
-		return
 	var new_name := _material_option.get_item_text(index)
-	_change_material(new_material, id, new_name, "Change Material")
+	_change_material_id(id, new_name, "Change Material")
 
 
 func _clear_material() -> void:
-	if _has_target() and _target.material_override != null:
-		_change_material(null, null, null, "Clear Material")
+	if _has_target():
+		_change_material_id(null, null, "Clear Material")
 
 
-## Swaps the object's material (a fresh copy, so edits only affect this object) as one undo step.
+## Swaps every selected object's material (a fresh copy each) as one undo step.
 ## `id` and `material_name` are null when clearing.
-func _change_material(new_material: Material, id: Variant, material_name: Variant, label: String) -> void:
+func _change_material_id(id: Variant, material_name: Variant, label: String) -> void:
 	_end_gesture()
-	EditHistory.assign_material(_target, new_material, id, material_name, label)
+	EditHistory.assign_material_multi(_targets, id, material_name, label)
 	_refresh_material()
 
 
@@ -861,27 +976,31 @@ func _change_material(new_material: Material, id: Variant, material_name: Varian
 
 func _duplicate_target() -> void:
 	if _has_target():
-		EditHistory.duplicate_node(_target)
+		EditHistory.duplicate_nodes(_targets)
 
 
 func _delete_target() -> void:
 	if _has_target():
-		EditHistory.delete_node(_target)
+		EditHistory.delete_nodes(_targets)
 
 
 # ================================================================ maths / shape helpers
 
 ## World-space size: the mesh's bounding box times the object's scale.
 func _get_world_size() -> Vector3:
-	return _target.get_aabb().size * _target.global_basis.get_scale()
+	return _get_world_size_of(_target)
 
 
-func _apply_world_size(world_size: Vector3) -> void:
-	var mesh_size := _target.get_aabb().size
+func _get_world_size_of(obj: EditableObject) -> Vector3:
+	return obj.get_aabb().size * obj.global_basis.get_scale()
+
+
+func _apply_world_size_to(obj: EditableObject, world_size: Vector3) -> void:
+	var mesh_size := obj.get_aabb().size
 	var new_scale := Vector3.ONE
 	for axis in 3:
 		new_scale[axis] = maxf(world_size[axis], EditableObject.min_size) / maxf(mesh_size[axis], 0.0001)
-	_target.global_basis = _target.global_basis.orthonormalized() * Basis.from_scale(new_scale)
+	obj.global_basis = obj.global_basis.orthonormalized() * Basis.from_scale(new_scale)
 
 
 func _shape_index_of(mesh: Mesh) -> int:

@@ -300,23 +300,17 @@ func _make_tile(entry: Dictionary) -> Button:
 # ================================================================ choosing a material
 
 func _on_tile_pressed(tile: Button) -> void:
-	var target := EditableObject.selected
-	if is_instance_valid(target):
+	var targets := EditableObject.get_selected_objects()
+	if not targets.is_empty():
 		var id: String = tile.get_meta("material_id")
-		var new_material := MaterialLibrary.create_material(id)  # A fresh copy, so edits only affect this object.
-		if new_material != null:
-			if new_material is BaseMaterial3D and target.get_meta("keep_color_on_material_change", true):
-				var current_mat := target.material_override as BaseMaterial3D
-				if current_mat != null:
-					new_material.albedo_color = current_mat.albedo_color
-			EditHistory.assign_material(target, new_material, id, tile.get_meta("material_name"))
+		EditHistory.assign_material_multi(targets, id, tile.get_meta("material_name"))
 	_shown_id = FORCE_REFRESH  # Re-draw the highlight, even if this was already the chosen one.
 
 
 func _clear_material() -> void:
-	var target := EditableObject.selected
-	if is_instance_valid(target) and target.material_override != null:
-		EditHistory.assign_material(target, null, null, null, "Clear Material")
+	var targets := EditableObject.get_selected_objects()
+	if not targets.is_empty():
+		EditHistory.assign_material_multi(targets, null, null, "Clear Material")
 
 
 func _reload_library() -> void:
@@ -325,13 +319,18 @@ func _reload_library() -> void:
 	# _process notices the new revision and rebuilds the strip.
 
 
-## Highlights the tile for the selected object's material, and dims the strip when nothing is selected.
+## Highlights the tile shared by all selected objects, and dims the strip when nothing is selected.
 func _sync_selection() -> void:
-	var target := EditableObject.selected
-	var has_target := is_instance_valid(target)
+	var targets := EditableObject.get_selected_objects()
+	var has_target := not targets.is_empty()
 	var id := ""
-	if has_target and target.material_override != null:
-		id = String(target.get_meta("material_id", ""))
+	if has_target:
+		id = String(targets[0].get_meta("material_id", "")) if targets[0].material_override != null else ""
+		for i in range(1, targets.size()):
+			var other_id := String(targets[i].get_meta("material_id", "")) if targets[i].material_override != null else ""
+			if other_id != id:
+				id = ""
+				break
 	if has_target == _had_target and id == _shown_id:
 		return
 	_had_target = has_target
@@ -339,7 +338,7 @@ func _sync_selection() -> void:
 	_scroll.modulate.a = 1.0 if has_target else 0.5
 	for tile_id in _tiles_by_id:
 		# Setting button_pressed fires `toggled` so AeroUI updates the active highlight.
-		(_tiles_by_id[tile_id] as Button).button_pressed = (has_target and tile_id == id)
+		(_tiles_by_id[tile_id] as Button).button_pressed = (has_target and id != "" and tile_id == id)
 
 
 # ================================================================ drawing previews

@@ -33,7 +33,9 @@ static var viewport_control: Control = null
 @export var selectable: bool = true  ## When false, the object can only be selected in the hierarchy.
 
 # ---- Shared state ----------------------------------------------------------
-static var selected: EditableObject = null
+static var selected: EditableObject = null  ## Primary (most recently selected) object.
+static var selected_objects: Array[EditableObject] = []
+static var selection_version: int = 0
 static var _click_frame: int = -1
 static var _outline_mask_material: ShaderMaterial = null
 static var _outline_hull_material: ShaderMaterial = null
@@ -59,15 +61,103 @@ var _drag_start_basis := Basis.IDENTITY
 var _drag_start_scale := Vector3.ONE
 var _drag_start_t := 0.0
 var _drag_start_vec := Vector3.RIGHT
+var _drag_items: Array[Dictionary] = []
 
 
 static func set_tool(index: int) -> void:
 	current_tool = clampi(index, 0, 2)
 
 
+static func get_selected_objects() -> Array[EditableObject]:
+	_prune_selection()
+	return selected_objects
+
+
+static func is_object_selected(object: EditableObject) -> bool:
+	return object != null and selected_objects.has(object)
+
+
+static func is_any_dragging() -> bool:
+	return is_instance_valid(selected) and selected._dragging
+
+
 static func deselect_all() -> void:
+	if selected_objects.is_empty() and not is_instance_valid(selected):
+		return
+	var copy := selected_objects.duplicate()
+	selected_objects.clear()
+	selected = null
+	for object in copy:
+		if is_instance_valid(object):
+			object._clear_selection_visuals()
+	selection_version += 1
+
+
+static func set_selected_objects(objects: Array) -> void:
+	var next: Array[EditableObject] = []
+	for item in objects:
+		var object := item as EditableObject
+		if is_instance_valid(object) and object.is_inside_tree() and not next.has(object):
+			next.append(object)
+
+	# Skip work if selection is unchanged.
+	if next.size() == selected_objects.size():
+		var same := true
+		for i in next.size():
+			if next[i] != selected_objects[i]:
+				same = false
+				break
+		if same:
+			return
+
+	var old_primary := selected
+	var old_all := selected_objects.duplicate()
+	if is_instance_valid(old_primary) and old_primary._dragging:
+		old_primary._end_drag()
+
+	selected_objects = next
+	selected = next[next.size() - 1] if not next.is_empty() else null
+
+	for object in old_all:
+		if is_instance_valid(object) and not next.has(object):
+			object._clear_selection_visuals()
+		elif is_instance_valid(object) and object != selected:
+			object._destroy_gizmo()
+
+	for object in next:
+		object._ensure_outline()
 	if is_instance_valid(selected):
-		selected._deselect()
+		selected._ensure_gizmo()
+		selected._update_gizmo()
+	selection_version += 1
+
+
+static func _prune_selection() -> void:
+	var pruned: Array[EditableObject] = []
+	var changed := false
+	for object in selected_objects:
+		if is_instance_valid(object) and object.is_inside_tree():
+			pruned.append(object)
+		else:
+			changed = true
+	if changed:
+		selected_objects = pruned
+		if not is_instance_valid(selected) or not selected_objects.has(selected):
+			selected = selected_objects[selected_objects.size() - 1] if not selected_objects.is_empty() else null
+			if is_instance_valid(selected):
+				selected._ensure_gizmo()
+				selected._update_gizmo()
+		selection_version += 1
+
+
+static func _selection_center() -> Vector3:
+	_prune_selection()
+	if selected_objects.is_empty():
+		return Vector3.ZERO
+	var total := Vector3.ZERO
+	for object in selected_objects:
+		total += object.global_position
+	return total / float(selected_objects.size())
 
 
 func _ready() -> void:
@@ -75,7 +165,7 @@ func _ready() -> void:
 
 
 func _exit_tree() -> void:
-	if selected == self:
+	if selected_objects.has(self) or selected == self:
 		_deselect()
 
 
@@ -83,40 +173,69 @@ func is_dragging() -> bool:
 	return _dragging
 
 
-func select() -> void:
-	if selected == self:
+func select(additive: bool = false) -> void:
+	if additive:
+		var next := get_selected_objects().duplicate()
+		next.erase(self)
+		next.append(self)  # Make this the primary selected object.
+		set_selected_objects(next)
+	else:
+		set_selected_objects([self])
+
+
+func toggle_select() -> void:
+	var next := get_selected_objects().duplicate()
+	if next.has(self):
+		next.erase(self)
+	else:
+		next.append(self)
+	set_selected_objects(next)
+
+
+func _deselect() -> void:
+	var next := selected_objects.duplicate()
+	next.erase(self)
+	var was_primary := (selected == self)
+	_clear_selection_visuals()
+	selected_objects.clear()
+	for object in next:
+		if is_instance_valid(object) and object.is_inside_tree():
+			selected_objects.append(object)
+	if was_primary:
+		selected = selected_objects[selected_objects.size() - 1] if not selected_objects.is_empty() else null
+		if is_instance_valid(selected):
+			selected._ensure_gizmo()
+			selected._update_gizmo()
+	selection_version += 1
+
+
+func _clear_selection_visuals() -> void:
+	_dragging = false
+	_drag_handle = null
+	_drag_items.clear()
+	_destroy_gizmo()
+	_destroy_outline()
+
+
+func _ensure_gizmo() -> void:
+	if _gizmo != null:
 		return
-	if is_instance_valid(selected):
-		selected._deselect()
-	selected = self
 	_gizmo = TransformGizmo.new()
 	_gizmo.top_level = true
 	add_child(_gizmo)
 	_gizmo.set_tool(current_tool)
-	_create_outline()
-	_update_gizmo()
 
 
-func _deselect() -> void:
-	_dragging = false
-	_drag_handle = null
-	_outline_mask = null
-	_outline_hull = null
-	_outline_source_mesh = null
-	_outline_baked_scale = Vector3.ZERO
-	_outline_base_positions.clear()
-	_outline_base_normals.clear()
-	_outline_tri_indices.clear()
-	_outline_vert_groups.clear()
-	_outline_group_count = 0
+func _destroy_gizmo() -> void:
 	if _gizmo != null:
 		_gizmo.queue_free()
 		_gizmo = null
-	if selected == self:
-		selected = null
 
 
 func _process(_delta: float) -> void:
+	if not is_object_selected(self):
+		return
+	_update_outline()
 	if selected != self or _gizmo == null:
 		return
 	if _dragging and _drag_handle.tool_index != current_tool:
@@ -131,7 +250,7 @@ func _process(_delta: float) -> void:
 func _input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
 		if event.pressed:
-			_on_left_pressed()
+			_on_left_pressed(event.shift_pressed or event.is_command_or_control_pressed())
 		elif _dragging:
 			_end_drag()
 	elif event is InputEventMouseMotion and selected == self:
@@ -147,7 +266,7 @@ func _input(event: InputEvent) -> void:
 			_update_drag()
 
 
-func _on_left_pressed() -> void:
+func _on_left_pressed(toggle_modifier: bool = false) -> void:
 	# Every EditableObject receives the click; only the first one per frame does the work.
 	var frame := Engine.get_process_frames()
 	if frame == _click_frame:
@@ -180,10 +299,13 @@ func _on_left_pressed() -> void:
 			best = object
 
 	if best != null:
-		best.select()
+		if toggle_modifier:
+			best.toggle_select()
+		else:
+			best.select()
 		get_viewport().set_input_as_handled()
-	elif is_instance_valid(selected):
-		selected._deselect()
+	elif not toggle_modifier and not selected_objects.is_empty():
+		deselect_all()
 
 
 ## True if the mouse is over the 3D view rather than some other UI element.
@@ -224,18 +346,19 @@ func _update_gizmo() -> void:
 	var camera := get_viewport().get_camera_3d()
 	if camera == null or _gizmo == null:
 		return
+	var center := _selection_center()
 	var s: float
 	if camera.projection == Camera3D.PROJECTION_ORTHOGONAL:
 		s = camera.size * gizmo_screen_size
 	else:
-		s = camera.global_position.distance_to(global_position) * gizmo_screen_size
+		s = camera.global_position.distance_to(center) * gizmo_screen_size
 	s = maxf(s, 0.001)
 
 	# Scale handles always follow the object's own axes, since scale is applied in local space.
 	var rotation_basis := Basis.IDENTITY
 	if use_local_space or current_tool == TransformGizmo.Tool.SCALE:
 		rotation_basis = global_basis.orthonormalized()
-	_gizmo.global_transform = Transform3D(rotation_basis * Basis.from_scale(Vector3.ONE * s), global_position)
+	_gizmo.global_transform = Transform3D(rotation_basis * Basis.from_scale(Vector3.ONE * s), center)
 	_update_outline()
 
 
@@ -243,12 +366,23 @@ func _update_gizmo() -> void:
 
 func _begin_drag(handle: TransformGizmo.Handle) -> void:
 	_drag_handle = handle
-	_drag_origin = global_position
+	_drag_origin = _gizmo.global_position
 	_drag_axis = _gizmo.world_axis(handle)
 	_drag_start_pos = global_position
 	_drag_start_transform = global_transform
 	_drag_start_basis = global_basis.orthonormalized()
 	_drag_start_scale = global_basis.get_scale()
+
+	_drag_items.clear()
+	for object in get_selected_objects():
+		_drag_items.append({
+			"object": object,
+			"start_pos": object.global_position,
+			"start_transform": object.global_transform,
+			"start_basis": object.global_basis.orthonormalized(),
+			"start_scale": object.global_basis.get_scale(),
+			"aabb_size": object.get_aabb().size,
+		})
 
 	var ray_origin := _ray_origin()
 	var ray_dir := _ray_dir()
@@ -276,6 +410,8 @@ func _end_drag() -> void:
 	_dragging = false
 	var handle := _drag_handle
 	_drag_handle = null
+	var items := _drag_items.duplicate()
+	_drag_items.clear()
 	if handle == null:
 		return
 	var label := "Move"
@@ -283,7 +419,12 @@ func _end_drag() -> void:
 		label = "Rotate"
 	elif handle.tool_index == TransformGizmo.Tool.SCALE:
 		label = "Scale"
-	EditHistory.record_transform(label, self, _drag_start_transform)
+	var entries: Array = []
+	for item in items:
+		var object: EditableObject = item["object"]
+		if is_instance_valid(object):
+			entries.append({"node": object, "old_transform": item["start_transform"]})
+	EditHistory.record_transforms(label, entries)
 
 
 func _update_drag() -> void:
@@ -296,7 +437,10 @@ func _update_drag() -> void:
 			if is_nan(t):
 				return
 			var delta := snappedf(t - _drag_start_t, move_snap)
-			global_position = _drag_start_pos + _drag_axis * delta
+			for item in _drag_items:
+				var object: EditableObject = item["object"]
+				if is_instance_valid(object):
+					object.global_position = (item["start_pos"] as Vector3) + _drag_axis * delta
 
 		TransformGizmo.Tool.ROTATE:
 			var hit = Plane(_drag_axis, _drag_origin).intersects_ray(ray_origin, ray_dir)
@@ -308,7 +452,13 @@ func _update_drag() -> void:
 				return
 			var angle := _drag_start_vec.signed_angle_to(offset.normalized(), _drag_axis)
 			angle = snappedf(angle, deg_to_rad(rotate_snap))
-			global_basis = Basis(_drag_axis, angle) * _drag_start_basis * Basis.from_scale(_drag_start_scale)
+			var rot := Basis(_drag_axis, angle)
+			for item in _drag_items:
+				var object: EditableObject = item["object"]
+				if is_instance_valid(object):
+					var start_pos: Vector3 = item["start_pos"]
+					object.global_basis = rot * (item["start_basis"] as Basis) * Basis.from_scale(item["start_scale"] as Vector3)
+					object.global_position = _drag_origin + rot * (start_pos - _drag_origin)
 
 		TransformGizmo.Tool.SCALE:
 			var t := TransformGizmo.closest_param_on_line(ray_origin, ray_dir, _drag_origin, _drag_axis)
@@ -319,15 +469,43 @@ func _update_drag() -> void:
 			var unit := maxf(aabb_size[index], 0.0001)
 			var start_size := _drag_start_scale[index] * unit
 			var new_size := maxf(start_size + snappedf(t - _drag_start_t, scale_snap), min_size)
+			var multi := _drag_items.size() > 1
 			if Input.is_key_pressed(KEY_SHIFT):
-				# Uniform scaling keeps proportions around the object's center.
+				# Uniform scaling keeps proportions around the selection center.
 				var min_factor := 0.0
-				for axis in 3:
-					var axis_start := maxf(_drag_start_scale[axis] * maxf(aabb_size[axis], 0.0001), 0.0001)
+				for item in _drag_items:
+					var item_aabb: Vector3 = item["aabb_size"]
+					var item_scale: Vector3 = item["start_scale"]
+					for axis in 3:
+						var axis_start := maxf(item_scale[axis] * maxf(item_aabb[axis], 0.0001), 0.0001)
+						min_factor = maxf(min_factor, min_size / axis_start)
+				var factor := maxf(new_size / maxf(start_size, 0.0001), min_factor)
+				for item in _drag_items:
+					var object: EditableObject = item["object"]
+					if is_instance_valid(object):
+						var start_pos: Vector3 = item["start_pos"]
+						object.global_basis = (item["start_basis"] as Basis) * Basis.from_scale((item["start_scale"] as Vector3) * factor)
+						object.global_position = _drag_origin + (start_pos - _drag_origin) * factor
+			elif multi:
+				# Multi-object axis scaling grows each object and its offset along the dragged axis.
+				var min_factor := 0.0
+				for item in _drag_items:
+					var item_aabb: Vector3 = item["aabb_size"]
+					var item_scale: Vector3 = item["start_scale"]
+					var axis_start := maxf(item_scale[index] * maxf(item_aabb[index], 0.0001), 0.0001)
 					min_factor = maxf(min_factor, min_size / axis_start)
 				var factor := maxf(new_size / maxf(start_size, 0.0001), min_factor)
-				global_basis = _drag_start_basis * Basis.from_scale(_drag_start_scale * factor)
-				global_position = _drag_start_pos
+				for item in _drag_items:
+					var object: EditableObject = item["object"]
+					if is_instance_valid(object):
+						var start_pos: Vector3 = item["start_pos"]
+						var item_scale: Vector3 = item["start_scale"]
+						var new_scale := item_scale
+						new_scale[index] = item_scale[index] * factor
+						object.global_basis = (item["start_basis"] as Basis) * Basis.from_scale(new_scale)
+						var rel := start_pos - _drag_origin
+						var along := rel.dot(_drag_axis)
+						object.global_position = start_pos + _drag_axis * (along * (factor - 1.0))
 			else:
 				# The face under the handle follows the mouse; the opposite face stays put.
 				var grown := new_size - start_size
@@ -337,24 +515,46 @@ func _update_drag() -> void:
 				global_position = _drag_start_pos + _drag_axis * (grown * 0.5)
 
 	_update_gizmo()
+	for item in _drag_items:
+		var object: EditableObject = item["object"]
+		if is_instance_valid(object) and object != self:
+			object._update_outline()
 
 
 # ---------------------------------------------------------------- outline
 
-func _create_outline() -> void:
-	# Parent both helper meshes to _gizmo so hierarchy_tree.gd and edit_history.gd ignore them
-	# and freeing _gizmo on deselect cleans them up automatically.
+func _ensure_outline() -> void:
+	if _outline_mask != null and _outline_hull != null:
+		return
 	_outline_mask = MeshInstance3D.new()
 	_outline_mask.top_level = true
 	_outline_mask.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_outline_mask.set_meta("editor_helper", true)
 	_outline_mask.material_override = _get_outline_mask_material()
-	_gizmo.add_child(_outline_mask)
+	add_child(_outline_mask)
 
 	_outline_hull = MeshInstance3D.new()
 	_outline_hull.top_level = true
 	_outline_hull.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_outline_hull.set_meta("editor_helper", true)
 	_outline_hull.material_override = _get_outline_hull_material()
-	_gizmo.add_child(_outline_hull)
+	add_child(_outline_hull)
+
+
+func _destroy_outline() -> void:
+	if _outline_mask != null:
+		_outline_mask.queue_free()
+		_outline_mask = null
+	if _outline_hull != null:
+		_outline_hull.queue_free()
+		_outline_hull = null
+	_outline_source_mesh = null
+	_outline_baked_scale = Vector3.ZERO
+	_outline_base_positions.clear()
+	_outline_base_normals.clear()
+	_outline_tri_indices.clear()
+	_outline_vert_groups.clear()
+	_outline_group_count = 0
 
 
 func _update_outline() -> void:

@@ -53,32 +53,39 @@ func _is_typing() -> bool:
 
 
 func _is_dragging() -> bool:
-	var selected := EditableObject.selected
-	return is_instance_valid(selected) and selected.is_dragging()
+	return EditableObject.is_any_dragging()
 
 
-## The selected object, or failing that the group selected in the hierarchy.
-func _current_target() -> Node3D:
-	if is_instance_valid(EditableObject.selected):
-		return EditableObject.selected
+## Selected objects, or failing that the rows selected in the hierarchy.
+func _current_targets() -> Array[Node3D]:
+	var selected_objs := EditableObject.get_selected_objects()
+	if not selected_objs.is_empty():
+		var result: Array[Node3D] = []
+		for obj in selected_objs:
+			result.append(obj)
+		return result
 	if hierarchy_tree != null:
-		return hierarchy_tree.get_selected_node() as Node3D
-	return null
+		var result: Array[Node3D] = []
+		for node in hierarchy_tree.get_selected_nodes():
+			if node is Node3D:
+				result.append(node as Node3D)
+		return result
+	return []
 
 
 func _copy() -> void:
-	var target := _current_target()
-	if target != null:
-		EditHistory.copy_node(target)
+	var targets := _current_targets()
+	if not targets.is_empty():
+		EditHistory.copy_nodes(targets)
 
 
 func _duplicate() -> void:
-	var target := _current_target()
-	if target != null:
-		EditHistory.duplicate_node(target)
+	var targets := _current_targets()
+	if not targets.is_empty():
+		EditHistory.duplicate_nodes(targets)
 
 
 func _delete() -> void:
-	var target := _current_target()
-	if target != null:
-		EditHistory.delete_node(target)
+	var targets := _current_targets()
+	if not targets.is_empty():
+		EditHistory.delete_nodes(targets)
