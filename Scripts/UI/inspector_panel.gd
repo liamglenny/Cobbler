@@ -170,7 +170,7 @@ func _build_object_section(parent: Control) -> void:
 	_add_row(box, "Name", _name_edit)
 
 	_shape_option = _make_option_button()
-	for shape_name in ["Cube", "Sphere", "Cylinder", "Cone", "Custom"]:
+	for shape_name in ["Cube", "Sphere", "Cylinder", "Cone", "Wedge", "Corner Wedge", "Pyramid", "Custom"]:
 		_shape_option.add_item(shape_name)
 	_shape_option.item_selected.connect(_apply_shape)
 	_add_row(box, "Shape", _shape_option)
@@ -569,7 +569,7 @@ func _apply_shadow(on: bool) -> void:
 func _apply_shape(index: int) -> void:
 	if _refreshing or not _has_target():
 		return
-	if index > 3:  # "Custom" can't be chosen, it just describes imported meshes.
+	if index > 6:  # "Custom" can't be chosen, it just describes imported meshes.
 		_shape_option.select(_shape_index_of(_target.mesh))
 		return
 	var old_mesh := _target.mesh
@@ -891,7 +891,15 @@ func _shape_index_of(mesh: Mesh) -> int:
 		return 1
 	if mesh is CylinderMesh:
 		return 3 if (mesh as CylinderMesh).top_radius < 0.001 else 2
-	return 4
+	if mesh != null and mesh.has_meta("shape_type"):
+		match String(mesh.get_meta("shape_type")):
+			"wedge":
+				return 4
+			"corner_wedge":
+				return 5
+			"pyramid":
+				return 6
+	return 7
 
 
 ## All shapes are 1 x 1 x 1 so that "size" means the same thing whichever shape is used.
@@ -908,9 +916,123 @@ func _make_shape_mesh(index: int) -> Mesh:
 			cylinder.bottom_radius = 0.5
 			cylinder.height = 1.0
 			return cylinder
+		4:
+			return _make_wedge_mesh()
+		5:
+			return _make_corner_wedge_mesh()
+		6:
+			return _make_pyramid_mesh()
 	var box := BoxMesh.new()
 	box.size = Vector3.ONE
 	return box
+
+
+func _make_wedge_mesh() -> ArrayMesh:
+	var blb := Vector3(-0.5, -0.5, 0.5)
+	var brb := Vector3(0.5, -0.5, 0.5)
+	var blf := Vector3(-0.5, -0.5, -0.5)
+	var brf := Vector3(0.5, -0.5, -0.5)
+	var tlb := Vector3(-0.5, 0.5, 0.5)
+	var trb := Vector3(0.5, 0.5, 0.5)
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+
+	# Bottom, back, slope, left, right (clockwise front faces).
+	_append_quad(verts, norms, uvs, blb, brb, brf, blf, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0))
+	_append_quad(verts, norms, uvs, blb, tlb, trb, brb, Vector2(0, 1), Vector2(0, 0), Vector2(1, 0), Vector2(1, 1))
+	_append_quad(verts, norms, uvs, blf, brf, trb, tlb, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0))
+	_append_tri(verts, norms, uvs, blf, tlb, blb, Vector2(0, 1), Vector2(1, 0), Vector2(1, 1))
+	_append_tri(verts, norms, uvs, brf, brb, trb, Vector2(1, 1), Vector2(0, 1), Vector2(0, 0))
+	return _commit_shape_mesh(verts, norms, uvs, "wedge")
+
+
+func _make_corner_wedge_mesh() -> ArrayMesh:
+	var blf := Vector3(-0.5, -0.5, -0.5)
+	var brf := Vector3(0.5, -0.5, -0.5)
+	var brb := Vector3(0.5, -0.5, 0.5)
+	var blb := Vector3(-0.5, -0.5, 0.5)
+	var trb := Vector3(0.5, 0.5, 0.5)
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+
+	# Bottom, back, right, front slope, left slope (clockwise front faces).
+	_append_quad(verts, norms, uvs, blb, brb, brf, blf, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0))
+	_append_tri(verts, norms, uvs, blb, trb, brb, Vector2(0, 1), Vector2(1, 0), Vector2(1, 1))
+	_append_tri(verts, norms, uvs, brf, brb, trb, Vector2(1, 1), Vector2(0, 1), Vector2(0, 0))
+	_append_tri(verts, norms, uvs, blf, brf, trb, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0))
+	_append_tri(verts, norms, uvs, blf, trb, blb, Vector2(0, 1), Vector2(1, 0), Vector2(1, 1))
+	return _commit_shape_mesh(verts, norms, uvs, "corner_wedge")
+
+
+func _make_pyramid_mesh() -> ArrayMesh:
+	var blf := Vector3(-0.5, -0.5, -0.5)
+	var brf := Vector3(0.5, -0.5, -0.5)
+	var brb := Vector3(0.5, -0.5, 0.5)
+	var blb := Vector3(-0.5, -0.5, 0.5)
+	var apex := Vector3(0.0, 0.5, 0.0)
+
+	var verts := PackedVector3Array()
+	var norms := PackedVector3Array()
+	var uvs := PackedVector2Array()
+
+	# Bottom and four triangular sides (clockwise front faces).
+	_append_quad(verts, norms, uvs, blb, brb, brf, blf, Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(0, 0))
+	_append_tri(verts, norms, uvs, blf, brf, apex, Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0))
+	_append_tri(verts, norms, uvs, brf, brb, apex, Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0))
+	_append_tri(verts, norms, uvs, brb, blb, apex, Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0))
+	_append_tri(verts, norms, uvs, blb, blf, apex, Vector2(0, 1), Vector2(1, 1), Vector2(0.5, 0))
+	return _commit_shape_mesh(verts, norms, uvs, "pyramid")
+
+
+func _append_quad(
+	verts: PackedVector3Array,
+	norms: PackedVector3Array,
+	uvs: PackedVector2Array,
+	a: Vector3, b: Vector3, c: Vector3, d: Vector3,
+	uv_a: Vector2, uv_b: Vector2, uv_c: Vector2, uv_d: Vector2
+) -> void:
+	_append_tri(verts, norms, uvs, a, b, c, uv_a, uv_b, uv_c)
+	_append_tri(verts, norms, uvs, a, c, d, uv_a, uv_c, uv_d)
+
+
+func _append_tri(
+	verts: PackedVector3Array,
+	norms: PackedVector3Array,
+	uvs: PackedVector2Array,
+	a: Vector3, b: Vector3, c: Vector3,
+	uv_a: Vector2, uv_b: Vector2, uv_c: Vector2
+) -> void:
+	var face_normal := (c - a).cross(b - a).normalized()
+	verts.append(a)
+	verts.append(b)
+	verts.append(c)
+	norms.append(face_normal)
+	norms.append(face_normal)
+	norms.append(face_normal)
+	uvs.append(uv_a)
+	uvs.append(uv_b)
+	uvs.append(uv_c)
+
+
+func _commit_shape_mesh(
+	verts: PackedVector3Array,
+	norms: PackedVector3Array,
+	uvs: PackedVector2Array,
+	shape_type: String
+) -> ArrayMesh:
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	var shape_mesh := ArrayMesh.new()
+	shape_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	shape_mesh.set_meta("shape_type", shape_type)
+	return shape_mesh
 
 
 func _deg_to_rad_vec(v: Vector3) -> Vector3:

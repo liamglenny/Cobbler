@@ -142,6 +142,9 @@ func _input(event: InputEvent) -> void:
 			if _pointer_allowed():
 				handle = _gizmo.pick(_ray_origin(), _ray_dir())
 			_gizmo.set_highlighted(handle)
+	elif event is InputEventKey and event.keycode == KEY_SHIFT and not event.echo and selected == self:
+		if _dragging and _drag_handle != null and _drag_handle.tool_index == TransformGizmo.Tool.SCALE:
+			_update_drag()
 
 
 func _on_left_pressed() -> void:
@@ -311,16 +314,27 @@ func _update_drag() -> void:
 			var t := TransformGizmo.closest_param_on_line(ray_origin, ray_dir, _drag_origin, _drag_axis)
 			if is_nan(t):
 				return
-			# The face under the handle follows the mouse; the opposite face stays put.
 			var index := _drag_handle.axis
-			var unit := maxf(get_aabb().size[index], 0.0001)
+			var aabb_size := get_aabb().size
+			var unit := maxf(aabb_size[index], 0.0001)
 			var start_size := _drag_start_scale[index] * unit
 			var new_size := maxf(start_size + snappedf(t - _drag_start_t, scale_snap), min_size)
-			var grown := new_size - start_size
-			var new_scale := _drag_start_scale
-			new_scale[index] = new_size / unit
-			global_basis = _drag_start_basis * Basis.from_scale(new_scale)
-			global_position = _drag_start_pos + _drag_axis * (grown * 0.5)
+			if Input.is_key_pressed(KEY_SHIFT):
+				# Uniform scaling keeps proportions around the object's center.
+				var min_factor := 0.0
+				for axis in 3:
+					var axis_start := maxf(_drag_start_scale[axis] * maxf(aabb_size[axis], 0.0001), 0.0001)
+					min_factor = maxf(min_factor, min_size / axis_start)
+				var factor := maxf(new_size / maxf(start_size, 0.0001), min_factor)
+				global_basis = _drag_start_basis * Basis.from_scale(_drag_start_scale * factor)
+				global_position = _drag_start_pos
+			else:
+				# The face under the handle follows the mouse; the opposite face stays put.
+				var grown := new_size - start_size
+				var new_scale := _drag_start_scale
+				new_scale[index] = new_size / unit
+				global_basis = _drag_start_basis * Basis.from_scale(new_scale)
+				global_position = _drag_start_pos + _drag_axis * (grown * 0.5)
 
 	_update_gizmo()
 
