@@ -1,9 +1,6 @@
 KNOWN BUGS:
 	
 REQUIRED FEATURES:
-	New properties for editable objects:
-		Shape (add wedge and corner wedge, remove custom for now)
-		
 	File menu, prefrences menu
 	
 	File menu features:

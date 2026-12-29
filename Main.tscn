@@ -31,6 +31,14 @@ sky_material = SubResource("ProceduralSkyMaterial_cm0pq")
 [sub_resource type="Environment" id="Environment_s2q7c"]
 background_mode = 2
 sky = SubResource("Sky_uu6xs")
+ambient_light_color = Color(0.7, 0.78, 0.9, 1)
+ambient_light_sky_contribution = 0.6
+tonemap_mode = 3
+sdfgi_enabled = true
+sdfgi_use_occlusion = true
+glow_enabled = true
+glow_bloom = 0.15
+glow_hdr_threshold = 1.25
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_s2q7c"]
 
@@ -595,6 +603,12 @@ horizontal_alignment = 1
 environment = SubResource("Environment_s2q7c")
 camera_attributes = SubResource("CameraAttributesPractical_s2q7c")
 compositor = SubResource("Compositor_8mtv7")
+
+[node name="DirectionalLight3D" type="DirectionalLight3D" parent="." unique_id=1847291036]
+transform = Transform3D(0.81915, 0.42625, -0.3838, 0, 0.66913, 0.74314, 0.57358, -0.60875, 0.54812, 0, 10, 0)
+light_color = Color(1, 0.98, 0.94, 1)
+light_energy = 0.6
+shadow_enabled = true
 
 [node name="Camera3D" type="Camera3D" parent="." unique_id=2006857935 node_paths=PackedStringArray("look_area")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 0)
