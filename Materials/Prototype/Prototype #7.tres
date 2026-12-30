@@ -4,5 +4,3 @@
 
 [resource]
 albedo_texture = ExtResource("1_ohy7o")
-uv1_triplanar = true
-uv1_world_triplanar = true

@@ -50,6 +50,12 @@ var _outline_base_normals := PackedVector3Array()
 var _outline_tri_indices := PackedInt32Array()
 var _outline_vert_groups := PackedInt32Array()
 var _outline_group_count := 0
+var _uv_source_mesh: Mesh = null
+var _uv_baked_scale := Vector3.ZERO
+var _uv_shape_type := ""
+var _uv_base_positions := PackedVector3Array()
+var _uv_base_normals := PackedVector3Array()
+var _uv_tri_indices := PackedInt32Array()
 
 var _dragging := false
 var _drag_handle: TransformGizmo.Handle = null
@@ -162,6 +168,7 @@ static func _selection_center() -> Vector3:
 
 func _ready() -> void:
 	add_to_group(GROUP)
+	_update_tiled_uvs()
 
 
 func _exit_tree() -> void:
@@ -233,6 +240,7 @@ func _destroy_gizmo() -> void:
 
 
 func _process(_delta: float) -> void:
+	_update_tiled_uvs()
 	if not is_object_selected(self):
 		return
 	_update_outline()
@@ -519,6 +527,128 @@ func _update_drag() -> void:
 		var object: EditableObject = item["object"]
 		if is_instance_valid(object) and object != self:
 			object._update_outline()
+
+
+# ---------------------------------------------------------------- tiled UVs
+
+## Updates local-space planar UVs for flat-faced shapes (cube, wedge, corner wedge, pyramid)
+## so textures rotate with the object, stay clean on slopes, and don't stretch when scaled.
+func _update_tiled_uvs() -> void:
+	var current_scale := Vector3(
+		global_basis.x.length(),
+		global_basis.y.length(),
+		global_basis.z.length()
+	)
+	if mesh == _uv_source_mesh and current_scale.is_equal_approx(_uv_baked_scale):
+		return
+	var shape_type := _metric_uv_shape_type(mesh)
+	if shape_type == "":
+		_uv_source_mesh = mesh
+		_uv_baked_scale = current_scale
+		_uv_shape_type = ""
+		_uv_base_positions.clear()
+		_uv_base_normals.clear()
+		_uv_tri_indices.clear()
+		return
+	if mesh != _uv_source_mesh or shape_type != _uv_shape_type:
+		_cache_uv_source(mesh, shape_type)
+	_uv_baked_scale = current_scale
+	var updated := _build_tiled_uv_mesh(current_scale, _uv_shape_type)
+	if updated != null:
+		mesh = updated
+		_uv_source_mesh = updated
+
+
+static func _metric_uv_shape_type(source_mesh: Mesh) -> String:
+	if source_mesh == null:
+		return ""
+	if source_mesh is BoxMesh:
+		return "box"
+	if source_mesh is ArrayMesh and source_mesh.has_meta("shape_type"):
+		var tag := String(source_mesh.get_meta("shape_type"))
+		if tag in ["box", "wedge", "corner_wedge", "pyramid"]:
+			return tag
+	return ""
+
+
+func _cache_uv_source(source_mesh: Mesh, shape_type: String) -> void:
+	_uv_shape_type = shape_type
+	_uv_base_positions.clear()
+	_uv_base_normals.clear()
+	_uv_tri_indices.clear()
+	if source_mesh.get_surface_count() == 0:
+		return
+	var arrays := source_mesh.surface_get_arrays(0)
+	if arrays.is_empty() or arrays[Mesh.ARRAY_VERTEX] == null:
+		return
+	var positions: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
+	var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL] if arrays[Mesh.ARRAY_NORMAL] != null else PackedVector3Array()
+	_uv_base_positions = positions
+	_uv_base_normals = normals
+	var raw_indices = arrays[Mesh.ARRAY_INDEX]
+	if raw_indices != null and raw_indices.size() > 0:
+		_uv_tri_indices = raw_indices
+	else:
+		_uv_tri_indices.resize(positions.size())
+		for i in positions.size():
+			_uv_tri_indices[i] = i
+
+
+func _build_tiled_uv_mesh(object_scale: Vector3, shape_type: String) -> ArrayMesh:
+	var vert_count := _uv_base_positions.size()
+	if vert_count == 0 or _uv_tri_indices.size() < 3:
+		return null
+	var sx := maxf(object_scale.x, 0.0001)
+	var sy := maxf(object_scale.y, 0.0001)
+	var sz := maxf(object_scale.z, 0.0001)
+	var has_normals := _uv_base_normals.size() == vert_count
+
+	var uvs := PackedVector2Array()
+	uvs.resize(vert_count)
+	@warning_ignore("integer_division")
+	var tri_count := _uv_tri_indices.size() / 3
+	for t in tri_count:
+		var i0 := _uv_tri_indices[t * 3]
+		var i1 := _uv_tri_indices[t * 3 + 1]
+		var i2 := _uv_tri_indices[t * 3 + 2]
+		var b0 := _uv_base_positions[i0]
+		var b1 := _uv_base_positions[i1]
+		var b2 := _uv_base_positions[i2]
+		var p0 := Vector3(b0.x * sx, b0.y * sy, b0.z * sz)
+		var p1 := Vector3(b1.x * sx, b1.y * sy, b1.z * sz)
+		var p2 := Vector3(b2.x * sx, b2.y * sy, b2.z * sz)
+		var n := (p2 - p0).cross(p1 - p0)
+		if n.length_squared() < 1e-12:
+			continue
+		n = n.normalized()
+		if has_normals:
+			var avg_src_n := (_uv_base_normals[i0] + _uv_base_normals[i1] + _uv_base_normals[i2]) / 3.0
+			var expected := Vector3(avg_src_n.x / sx, avg_src_n.y / sy, avg_src_n.z / sz)
+			if n.dot(expected) < 0.0:
+				n = -n
+		var tangent: Vector3
+		var bitangent: Vector3
+		if absf(n.y) > 0.99:
+			tangent = Vector3.RIGHT
+			bitangent = Vector3.BACK if n.y > 0.0 else Vector3.FORWARD
+		else:
+			tangent = n.cross(Vector3.UP).normalized()
+			bitangent = n.cross(tangent).normalized()
+		uvs[i0] = Vector2(p0.dot(tangent), p0.dot(bitangent))
+		uvs[i1] = Vector2(p1.dot(tangent), p1.dot(bitangent))
+		uvs[i2] = Vector2(p2.dot(tangent), p2.dot(bitangent))
+
+	var out_arrays := []
+	out_arrays.resize(Mesh.ARRAY_MAX)
+	out_arrays[Mesh.ARRAY_VERTEX] = _uv_base_positions
+	if has_normals:
+		out_arrays[Mesh.ARRAY_NORMAL] = _uv_base_normals
+	out_arrays[Mesh.ARRAY_TEX_UV] = uvs
+	out_arrays[Mesh.ARRAY_INDEX] = _uv_tri_indices
+	var tiled_mesh := ArrayMesh.new()
+	tiled_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, out_arrays)
+	tiled_mesh.set_meta("shape_type", shape_type)
+	return tiled_mesh
 
 
 # ---------------------------------------------------------------- outline

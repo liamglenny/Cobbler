@@ -1,5 +1,4 @@
 KNOWN BUGS:
-	Textures do not rotate with the object and don't behave correctly on slanted surfaces
 	
 REQUIRED FEATURES:
 	Adjustable (Using a slider) property to soften object edges (Shader?)

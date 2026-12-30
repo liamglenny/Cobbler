@@ -1012,6 +1012,8 @@ func _shape_index_of(mesh: Mesh) -> int:
 		return 3 if (mesh as CylinderMesh).top_radius < 0.001 else 2
 	if mesh != null and mesh.has_meta("shape_type"):
 		match String(mesh.get_meta("shape_type")):
+			"box":
+				return 0
 			"wedge":
 				return 4
 			"corner_wedge":
