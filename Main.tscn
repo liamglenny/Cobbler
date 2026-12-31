@@ -7,6 +7,7 @@
 [ext_resource type="ButtonGroup" uid="uid://b4bn3dr1srljw" path="res://Extras/tool_button_group.tres" id="2_lgr22"]
 [ext_resource type="Script" uid="uid://b31au65pik448" path="res://Scripts/UI/Buttons/tool_buttons.gd" id="2_trn2v"]
 [ext_resource type="Script" uid="uid://cqq4gknl7fbth" path="res://Scripts/UI/Buttons/tab_buttons.gd" id="3_cm0pq"]
+[ext_resource type="Script" uid="uid://b04yikypmmsgo" path="res://Scripts/UI/menu_bar.gd" id="4_5tuhn"]
 [ext_resource type="Script" uid="uid://cnstr5cc1da5k" path="res://Scripts/UI/Buttons/spawn_primitive_button.gd" id="4_trn2v"]
 [ext_resource type="Script" uid="uid://dlpoyl54la3t6" path="res://Scripts/UI/Buttons/undo_redo_buttons.gd" id="5_c2ibq"]
 [ext_resource type="Script" uid="uid://celrnvk4q6e7h" path="res://Scripts/UI/snap_panel.gd" id="6_j4qnp"]
@@ -77,6 +78,45 @@ grow_horizontal = 2
 grow_vertical = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 0
+
+[node name="Menu Bar" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=839182021]
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+
+[node name="Menu Bar Panel" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Menu Bar" unique_id=778665439]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+size_flags_vertical = 3
+texture = ExtResource("1_kjvhd")
+expand_mode = 2
+flip_v = true
+
+[node name="MenuBar" type="MenuBar" parent="CanvasLayer/UI Container/VBoxContainer/Menu Bar/Menu Bar Panel" unique_id=465824907 node_paths=PackedStringArray("scene_root", "glass_bg", "file_menu", "file_dialog", "error_dialog")]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("4_5tuhn")
+scene_root = NodePath("../../../../../../Object Container")
+glass_bg = NodePath("..")
+file_menu = NodePath("File")
+file_dialog = NodePath("File/FileDialog")
+error_dialog = NodePath("ErrorDialog")
+
+[node name="File" type="PopupMenu" parent="CanvasLayer/UI Container/VBoxContainer/Menu Bar/Menu Bar Panel/MenuBar" unique_id=1343227067]
+
+[node name="FileDialog" type="FileDialog" parent="CanvasLayer/UI Container/VBoxContainer/Menu Bar/Menu Bar Panel/MenuBar/File" unique_id=698250457]
+access = 2
+filters = PackedStringArray("*.tscn ; Godot Text Scene")
+use_native_dialog = true
+
+[node name="ErrorDialog" type="AcceptDialog" parent="CanvasLayer/UI Container/VBoxContainer/Menu Bar/Menu Bar Panel/MenuBar" unique_id=372477574]
 
 [node name="Top Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=1775349386]
 custom_minimum_size = Vector2(0, 90)
@@ -350,7 +390,7 @@ layout_mode = 2
 theme_override_constants/separation = 10
 script = ExtResource("3_cm0pq")
 tab_button_group = ExtResource("2_fos0i")
-tab_containers = [NodePath("../../../Control Bar 2/TabContainer"), NodePath("../../../../../Bottom Bar/Control Bar 2/TabContainer")]
+tab_containers = [NodePath("../../../Control Bar 2/TabContainer"), NodePath("../../../../../Bottom Panel/Control Bar 2/TabContainer")]
 
 [node name="Model Tab Button" type="Button" parent="CanvasLayer/UI Container/VBoxContainer/Top Panel/Top Bar/Control Bar 3/MarginContainer2/Tab Button Container" unique_id=1138782491]
 layout_mode = 2
@@ -493,11 +533,11 @@ theme_override_constants/margin_bottom = 22
 layout_mode = 2
 script = ExtResource("10_c6i3y")
 
-[node name="Bottom Bar" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=523548827]
+[node name="Bottom Panel" type="Control" parent="CanvasLayer/UI Container/VBoxContainer" unique_id=523548827]
 custom_minimum_size = Vector2(0, 90)
 layout_mode = 2
 
-[node name="Outer Panel" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar" unique_id=1707551404]
+[node name="Outer Panel" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel" unique_id=1707551404]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -508,7 +548,7 @@ texture = ExtResource("1_kjvhd")
 flip_v = true
 script = ExtResource("14_sc1dx")
 
-[node name="Control Bar 2" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar" unique_id=1397276403]
+[node name="Control Bar 2" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel" unique_id=1397276403]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -517,7 +557,7 @@ grow_horizontal = 2
 grow_vertical = 2
 size_flags_horizontal = 3
 
-[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2" unique_id=18414816]
+[node name="MarginContainer" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2" unique_id=18414816]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -531,7 +571,7 @@ theme_override_constants/margin_top = 15
 theme_override_constants/margin_right = 30
 theme_override_constants/margin_bottom = 15
 
-[node name="Inner Panel" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/MarginContainer" unique_id=428077903]
+[node name="Inner Panel" type="TextureRect" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/MarginContainer" unique_id=428077903]
 layout_mode = 2
 size_flags_vertical = 3
 texture = ExtResource("15_5tuhn")
@@ -539,7 +579,7 @@ flip_v = true
 script = ExtResource("14_sc1dx")
 is_inner_panel = true
 
-[node name="TabContainer" type="TabContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2" unique_id=1978860110]
+[node name="TabContainer" type="TabContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2" unique_id=1978860110]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -550,11 +590,11 @@ theme_override_styles/panel = SubResource("StyleBoxEmpty_s2q7c")
 current_tab = 0
 tabs_visible = false
 
-[node name="Model Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer" unique_id=1400240722]
+[node name="Model Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer" unique_id=1400240722]
 layout_mode = 2
 metadata/_tab_index = 0
 
-[node name="MarginContainer2" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer/Model Tab" unique_id=140909334]
+[node name="MarginContainer2" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer/Model Tab" unique_id=140909334]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -566,17 +606,17 @@ theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 40
 theme_override_constants/margin_bottom = 22
 
-[node name="Material Selector Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer/Model Tab/MarginContainer2" unique_id=882992050]
+[node name="Material Selector Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer/Model Tab/MarginContainer2" unique_id=882992050]
 layout_mode = 2
 theme_override_constants/separation = 10
 script = ExtResource("15_kjvhd")
 
-[node name="Render Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer" unique_id=1960109949]
+[node name="Render Tab" type="Control" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer" unique_id=1960109949]
 visible = false
 layout_mode = 2
 metadata/_tab_index = 1
 
-[node name="MarginContainer2" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer/Render Tab" unique_id=46826674]
+[node name="MarginContainer2" type="MarginContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer/Render Tab" unique_id=46826674]
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
@@ -588,11 +628,11 @@ theme_override_constants/margin_top = 22
 theme_override_constants/margin_right = 40
 theme_override_constants/margin_bottom = 22
 
-[node name="Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer/Render Tab/MarginContainer2" unique_id=961039261]
+[node name="Button Container" type="HBoxContainer" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer/Render Tab/MarginContainer2" unique_id=961039261]
 layout_mode = 2
 theme_override_constants/separation = 10
 
-[node name="Label" type="Label" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Bar/Control Bar 2/TabContainer/Render Tab/MarginContainer2/Button Container" unique_id=54937197]
+[node name="Label" type="Label" parent="CanvasLayer/UI Container/VBoxContainer/Bottom Panel/Control Bar 2/TabContainer/Render Tab/MarginContainer2/Button Container" unique_id=54937197]
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_colors/font_color = Color(0, 0, 0, 1)

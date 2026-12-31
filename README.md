@@ -3,4 +3,4 @@ It is designed to make 3D modelling for the purpose of 3D game development (prim
 
 The first release will be quite barebones. A rendering system, more exports, custom mesh and texture imports, and many more features are planned for the future.
 
-This software was almost entirely vibe coded via Gemini and Claude as my skill level isn't currently high enough to pull something like this off on my own.
+This software was almost entirely vibe coded via Gemini and Claude as my skill level isn't currently high enough to pull off something like this on my own.

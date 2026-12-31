@@ -416,11 +416,11 @@ func _resolve_drop(at_position: Vector2, dragged: Node) -> Dictionary:
 # ---------------------------------------------------------------- icons
 
 func _make_icon(color: Color, filled: bool) -> Texture2D:
-	var size := 14
-	var image := Image.create_empty(size, size, false, Image.FORMAT_RGBA8)
-	for x in size:
-		for y in size:
-			var on_edge := x < 2 or y < 2 or x >= size - 2 or y >= size - 2
+	var icon_size := 14
+	var image := Image.create_empty(icon_size, icon_size, false, Image.FORMAT_RGBA8)
+	for x in icon_size:
+		for y in icon_size:
+			var on_edge := x < 2 or y < 2 or x >= icon_size - 2 or y >= icon_size - 2
 			if filled or on_edge:
 				image.set_pixel(x, y, color)
 	return ImageTexture.create_from_image(image)

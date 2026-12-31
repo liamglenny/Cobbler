@@ -16,6 +16,8 @@ var _input_readonly: StyleBoxFlat
 var _btn_hover: StyleBoxFlat
 var _btn_pressed: StyleBoxFlat
 var _popup_hover: StyleBoxFlat
+var _menubar_hover: StyleBoxFlat
+var _menubar_pressed: StyleBoxFlat
 var _current_accent: Color = Color("#4AA8E8")
 
 # 1x1 white texture so TextureRect always runs fragment() even if you clear its old gradient
@@ -130,7 +132,7 @@ func _init_control_theme() -> void:
 	var placeholder_col := Color("#6E7F91")
 	var selection_col := Color(_current_accent.r, _current_accent.g, _current_accent.b, 0.35)
 
-	# 1. Recessed white glass field (LineEdit, SpinBox, and ColorPicker hex input)
+	# Recessed white glass field (LineEdit, SpinBox, and ColorPicker hex input)
 	_input_normal = StyleBoxFlat.new()
 	_input_normal.bg_color = Color(0.98, 0.99, 1.0, 0.92)
 	_input_normal.border_color = Color(0.55, 0.65, 0.75, 0.85)
@@ -229,6 +231,87 @@ func _init_control_theme() -> void:
 
 	_aero_theme.set_stylebox("panel", "PopupPanel", popup_bg)
 	_aero_theme.set_color("font_color", "Label", text_col)
+	
+	# MenuBar (in-window menu bar on Windows/Linux; ignored on macOS native bar)
+	var menubar_bg := StyleBoxFlat.new()
+	menubar_bg.bg_color = Color(0.94, 0.97, 1.0, 0.85)
+	menubar_bg.border_color = Color(0.55, 0.65, 0.75, 0.85)
+	menubar_bg.border_width_bottom = 1
+	menubar_bg.content_margin_left = 6
+	menubar_bg.content_margin_right = 6
+	menubar_bg.content_margin_top = 2
+	menubar_bg.content_margin_bottom = 2
+
+	var menubar_normal := StyleBoxEmpty.new()
+	menubar_normal.content_margin_left = 8
+	menubar_normal.content_margin_right = 8
+	menubar_normal.content_margin_top = 3
+	menubar_normal.content_margin_bottom = 3
+
+	_menubar_hover = StyleBoxFlat.new()
+	_menubar_hover.bg_color = _current_accent.lightened(0.65)
+	_menubar_hover.border_color = _current_accent.darkened(0.1)
+	_menubar_hover.set_border_width_all(1)
+	_menubar_hover.set_corner_radius_all(4)
+	_menubar_hover.content_margin_left = 8
+	_menubar_hover.content_margin_right = 8
+	_menubar_hover.content_margin_top = 3
+	_menubar_hover.content_margin_bottom = 3
+
+	_menubar_pressed = _menubar_hover.duplicate()
+	_menubar_pressed.bg_color = _current_accent.lightened(0.35)
+	_menubar_pressed.border_color = _current_accent.darkened(0.25)
+
+	_aero_theme.set_stylebox("normal", "MenuBar", menubar_normal)
+	_aero_theme.set_stylebox("hover", "MenuBar", _menubar_hover)
+	_aero_theme.set_stylebox("pressed", "MenuBar", _menubar_pressed)
+	_aero_theme.set_stylebox("disabled", "MenuBar", menubar_normal)
+	for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_aero_theme.set_color(col_key, "MenuBar", text_col)
+	_aero_theme.set_color("font_disabled_color", "MenuBar", disabled_col)
+	
+	# AcceptDialog / ConfirmationDialog / Window (popup windows)
+	var dialog_panel := popup_bg.duplicate()
+	dialog_panel.bg_color = Color(0.95, 0.98, 1.0, 0.97)
+	dialog_panel.set_content_margin_all(12)
+
+	var title_h := 28
+
+	var window_border := StyleBoxFlat.new()
+	window_border.bg_color = Color(0.90, 0.95, 1.0, 0.96)
+	window_border.border_color = _current_accent.darkened(0.15)
+	window_border.set_border_width_all(1)
+	window_border.set_corner_radius_all(6)
+	window_border.shadow_color = Color(0, 0, 0, 0.24)
+	window_border.shadow_size = 6
+	# Extend the stylebox up into the draggable title bar area
+	window_border.expand_margin_top = title_h
+	window_border.expand_margin_left = 4
+	window_border.expand_margin_right = 4
+	window_border.expand_margin_bottom = 4
+
+	var window_border_unfocused := window_border.duplicate()
+	window_border_unfocused.bg_color = Color(0.92, 0.94, 0.97, 0.92)
+	window_border_unfocused.border_color = Color(0.55, 0.65, 0.75, 0.9)
+
+	for dialog_type in ["AcceptDialog", "ConfirmationDialog"]:
+		_aero_theme.set_stylebox("panel", dialog_type, dialog_panel)
+		_aero_theme.set_color("title_color", dialog_type, text_col)
+
+	_aero_theme.set_constant("title_height", "Window", title_h)
+	_aero_theme.set_stylebox("embedded_border", "Window", window_border)
+	_aero_theme.set_stylebox("embedded_unfocused_border", "Window", window_border_unfocused)
+	_aero_theme.set_color("title_color", "Window", text_col)
+
+	# Standard buttons inside dialogs (OK, Cancel, etc.)
+	_aero_theme.set_stylebox("normal", "Button", btn_normal)
+	_aero_theme.set_stylebox("hover", "Button", _btn_hover)
+	_aero_theme.set_stylebox("pressed", "Button", _btn_pressed)
+	_aero_theme.set_stylebox("focus", "Button", _btn_hover)
+	_aero_theme.set_stylebox("disabled", "Button", btn_disabled)
+	for col_key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
+		_aero_theme.set_color(col_key, "Button", text_col)
+	_aero_theme.set_color("font_disabled_color", "Button", disabled_col)
 
 	# Generate glossy Aero CheckBox, SpinBox, OptionButton & PopupMenu icons
 	_rebuild_aero_icons(_current_accent)
@@ -328,6 +411,18 @@ func register_control(ctrl: Control) -> void:
 	elif ctrl is ColorPickerButton:
 		ctrl.get_popup().theme = _aero_theme
 		ctrl.get_picker().theme = _aero_theme
+	elif ctrl is MenuBar:
+		for child in ctrl.get_children():
+			if child is PopupMenu:
+				child.theme = _aero_theme
+
+
+# Call this on any AcceptDialog, ConfirmationDialog, or Window to apply the Aero theme
+func register_window(win: Window) -> void:
+	if not is_instance_valid(win):
+		return
+	_init_control_theme()
+	win.theme = _aero_theme
 
 
 # Call this on any TextureRect panel:
@@ -371,6 +466,11 @@ func set_accent_color(new_color: Color) -> void:
 
 		_popup_hover.bg_color = new_color.lightened(0.55)
 		_popup_hover.border_color = new_color
+		
+		_menubar_hover.bg_color = new_color.lightened(0.65)
+		_menubar_hover.border_color = new_color.darkened(0.1)
+		_menubar_pressed.bg_color = new_color.lightened(0.35)
+		_menubar_pressed.border_color = new_color.darkened(0.25)
 
 		_rebuild_aero_icons(new_color)
 
