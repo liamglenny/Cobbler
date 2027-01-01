@@ -19,16 +19,38 @@ var _saved_version: int = 0
 var _quit_confirm_dialog: ConfirmationDialog
 var _quit_after_save: bool = false
 
+var _help_menu: PopupMenu
+var _shortcuts_dialog: AcceptDialog
+
 enum FileMenuID {
 	SAVE,
 	SAVE_AS,
 	LOAD
 }
 
+enum HelpMenuID {
+	SHORTCUTS
+}
+
 
 func _ready() -> void:
 	# macOS uses the OS native menu bar automatically when this is true
 	prefer_global_menu = true
+	
+	# Build Help menu (node name becomes the menu bar title)
+	_help_menu = PopupMenu.new()
+	_help_menu.name = "Help"
+	_help_menu.add_item("Keyboard Shortcuts", HelpMenuID.SHORTCUTS)
+	_help_menu.id_pressed.connect(_on_help_menu_id_pressed)
+	add_child(_help_menu)
+
+	# Build and Aero-theme the Keyboard Shortcuts popup
+	_shortcuts_dialog = AcceptDialog.new()
+	_shortcuts_dialog.title = "Keyboard Shortcuts"
+	_shortcuts_dialog.dialog_text = _build_shortcuts_text()
+	_shortcuts_dialog.ok_button_text = "Close"
+	add_child(_shortcuts_dialog)
+	AeroUI.register_window(_shortcuts_dialog)
 
 	# Register with AeroUI so MenuBar + File popup match the live accent color
 	AeroUI.register_control(self)
@@ -280,3 +302,32 @@ func _on_quit_custom_action(action: StringName) -> void:
 	if action == &"discard":
 		_quit_confirm_dialog.hide()
 		get_tree().quit()
+
+
+func _on_help_menu_id_pressed(id: int) -> void:
+	if id == HelpMenuID.SHORTCUTS:
+		_shortcuts_dialog.popup_centered()
+
+
+func _build_shortcuts_text() -> String:
+	var mod := "Cmd" if OS.get_name() == "macOS" else "Ctrl"
+	return "\n".join([
+		"File",
+		"  %s+S                 Save" % mod,
+		"  %s+Shift+S       Save As..." % mod,
+		"  %s+O                Load..." % mod,
+		"",
+		"Edit",
+		"  %s+Z                 Undo" % mod,
+		"  %s+Y                 Redo" % mod,
+		"  %s+Shift+Z       Redo" % mod,
+		"  %s+C                Copy" % mod,
+		"  %s+V                Paste" % mod,
+		"  %s+D                Duplicate" % mod,
+		"  Delete / Backspace   Delete",
+		"",
+		"Tools",
+		"  1 (or Numpad 1)   Move Tool",
+		"  2 (or Numpad 2)   Rotate Tool",
+		"  3 (or Numpad 3)   Scale Tool",
+	])

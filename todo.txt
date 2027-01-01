@@ -2,7 +2,7 @@ KNOWN BUGS:
 	Accent colour should change the colour of all aero glass, only changes colour of selections on some UI elements.
 	
 REQUIRED FEATURES:
-	Prefrences menu
+	Prefrences menu (For colour theme customization)
 	Help menu showing keyboard shortcuts
 
 GENERAL IMPROVEMENTS:
