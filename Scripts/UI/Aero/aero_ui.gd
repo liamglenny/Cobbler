@@ -417,12 +417,40 @@ func register_control(ctrl: Control) -> void:
 				child.theme = _aero_theme
 
 
-# Call this on any AcceptDialog, ConfirmationDialog, or Window to apply the Aero theme
+# Call this on any AcceptDialog, ConfirmationDialog, or Window to apply real Aero glass + animated buttons
 func register_window(win: Window) -> void:
 	if not is_instance_valid(win):
 		return
 	_init_control_theme()
 	win.theme = _aero_theme
+
+	if win is AcceptDialog:
+		var dialog := win as AcceptDialog
+		# Make the flat panel stylebox transparent so the glass shader underneath is visible
+		var empty_panel := StyleBoxEmpty.new()
+		empty_panel.set_content_margin_all(12)
+		dialog.add_theme_stylebox_override("panel", empty_panel)
+
+		# Put the frosted glass in a CanvasLayer behind everything so AcceptDialog's
+		# built-in layout doesn't shrink it to the text area.
+		if not dialog.has_meta("aero_glass_added"):
+			dialog.set_meta("aero_glass_added", true)
+			var bg_layer := CanvasLayer.new()
+			bg_layer.name = "AeroGlassLayer"
+			bg_layer.layer = -1
+			dialog.add_child(bg_layer)
+
+			var glass := TextureRect.new()
+			glass.name = "AeroGlassBg"
+			glass.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+			bg_layer.add_child(glass)
+			register_panel(glass, false, 6.0)
+
+		# Register built-in dialog buttons for animated hover/press shaders
+		register_button(dialog.get_ok_button())
+		if dialog is ConfirmationDialog:
+			register_button((dialog as ConfirmationDialog).get_cancel_button())
 
 
 # Call this on any TextureRect panel:

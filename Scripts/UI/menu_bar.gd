@@ -96,7 +96,8 @@ func _ready() -> void:
 	_quit_confirm_dialog.title = "Unsaved Changes"
 	_quit_confirm_dialog.dialog_text = "You have unsaved changes. Would you like to save before closing?"
 	_quit_confirm_dialog.ok_button_text = "Save & Quit"
-	_quit_confirm_dialog.add_button("Quit Without Saving", true, "discard")
+	var discard_btn := _quit_confirm_dialog.add_button("Quit Without Saving", true, "discard")
+	AeroUI.register_button(discard_btn)
 	_quit_confirm_dialog.confirmed.connect(_on_quit_save_confirmed)
 	_quit_confirm_dialog.custom_action.connect(_on_quit_custom_action)
 	add_child(_quit_confirm_dialog)
@@ -104,6 +105,17 @@ func _ready() -> void:
 
 	# Handle user cancelling the Save As dialog during "Save & Quit"
 	file_dialog.canceled.connect(func(): _quit_after_save = false)
+	
+	if OS.get_name() == "macOS":
+		prefer_global_menu = true
+		if is_instance_valid(glass_bg):
+			glass_bg.visible = false
+	else:
+		prefer_global_menu = false
+		if is_instance_valid(glass_bg):
+			AeroUI.register_panel(glass_bg, false, 0.0)
+			_build_aero_menu_buttons.call_deferred(glass_bg)
+			visible = false
 
 
 func _make_shortcut(key: Key, with_shift: bool) -> Shortcut:
@@ -311,6 +323,8 @@ func _on_help_menu_id_pressed(id: int) -> void:
 
 func _build_shortcuts_text() -> String:
 	var mod := "Cmd" if OS.get_name() == "macOS" else "Ctrl"
+	var up_key := _get_action_key("move_up")
+	var down_key := _get_action_key("move_down")
 	return "\n".join([
 		"File",
 		"  %s+S                 Save" % mod,
@@ -330,4 +344,56 @@ func _build_shortcuts_text() -> String:
 		"  1 (or Numpad 1)   Move Tool",
 		"  2 (or Numpad 2)   Rotate Tool",
 		"  3 (or Numpad 3)   Scale Tool",
+		"",
+		"Camera (Hold Right Mouse Button)",
+		"  Mouse Move         Look Around",
+		"  WASD               Move",
+		"  %s / %s             Up / Down" % [up_key, down_key],
+		"  Shift              Move Slower",
+		"  Ctrl               Move Faster",
+		"  Scroll Wheel       Adjust Base Speed",
 	])
+
+
+func _get_action_key(action: StringName) -> String:
+	var events := InputMap.action_get_events(action)
+	for ev in events:
+		if ev is InputEventKey:
+			var key_event := ev as InputEventKey
+			var code := key_event.keycode if key_event.keycode != KEY_NONE else key_event.physical_keycode
+			return OS.get_keycode_string(code)
+	return String(action)
+
+
+func _build_aero_menu_buttons(container: TextureRect) -> void:
+	var hbox := HBoxContainer.new()
+	hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hbox.add_theme_constant_override("separation", 4)
+	container.add_child(hbox)
+
+	# Wrap each PopupMenu in an Aero-registered MenuButton
+	for title in [["File", file_menu], ["Help", _help_menu]]:
+		var btn := MenuButton.new()
+		btn.text = title[0]
+		btn.flat = false
+		btn.custom_minimum_size = Vector2(56, 26)
+		var popup := btn.get_popup()
+		var src_popup: PopupMenu = title[1]
+
+		# Mirror items and reuse the existing id_pressed signal
+		for i in src_popup.item_count:
+			if src_popup.is_item_separator(i):
+				popup.add_separator()
+			else:
+				var id := src_popup.get_item_id(i)
+				popup.add_item(src_popup.get_item_text(i), id)
+				var sc := src_popup.get_item_shortcut(i)
+				if sc != null:
+					popup.set_item_shortcut(popup.get_item_index(id), sc)
+
+		popup.id_pressed.connect(func(id: int):
+			src_popup.id_pressed.emit(id)
+		)
+		AeroUI.register_window(popup)
+		AeroUI.register_button(btn)
+		hbox.add_child(btn)
