@@ -369,6 +369,7 @@ func _get_action_key(action: StringName) -> String:
 func _build_aero_menu_buttons(container: TextureRect) -> void:
 	var hbox := HBoxContainer.new()
 	hbox.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hbox.offset_left = 30 # Adjust pixel spacing from the left edge
 	hbox.add_theme_constant_override("separation", 4)
 	container.add_child(hbox)
 
