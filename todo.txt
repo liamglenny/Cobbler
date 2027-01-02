@@ -1,6 +1,6 @@
 KNOWN BUGS:
 	Accent colour should change the colour of all aero glass, only changes colour of selections on some UI elements.
-	
+
 REQUIRED FEATURES:
 	Prefrences menu (For colour theme customization)
 
@@ -8,15 +8,14 @@ GENERAL IMPROVEMENTS:
 	Better utilization of top bar space, possible seperate buttons for spawning different types of primitives.
 	Keyboard shortcut for toggling local space gizmo handles.
 	
-	Rename hierarchy tree to scene tree.
+	! Rename hierarchy tree to scene tree.
 	
 	Nicer looking movement speed indicator.
-	Better usage of space on the left side of the scene tree UI.
 	Icons in the scene tree showing the type of primitive and colour.
 	
 	Make the aero theming on the popup dialogs look better.
 	
-	More and better quality materials.
+	! More and better quality materials.
 	
 FUTURE PLANNED FEATURES:
 	Adjustable (Using a slider) property to soften object edges (Shader?)

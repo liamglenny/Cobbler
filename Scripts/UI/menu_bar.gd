@@ -98,6 +98,7 @@ func _ready() -> void:
 	_quit_confirm_dialog.ok_button_text = "Save & Quit"
 	var discard_btn := _quit_confirm_dialog.add_button("Quit Without Saving", true, "discard")
 	AeroUI.register_button(discard_btn)
+	AeroUI.pad_dialog_button(discard_btn)
 	_quit_confirm_dialog.confirmed.connect(_on_quit_save_confirmed)
 	_quit_confirm_dialog.custom_action.connect(_on_quit_custom_action)
 	add_child(_quit_confirm_dialog)

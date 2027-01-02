@@ -426,13 +426,10 @@ func register_window(win: Window) -> void:
 
 	if win is AcceptDialog:
 		var dialog := win as AcceptDialog
-		# Make the flat panel stylebox transparent so the glass shader underneath is visible
 		var empty_panel := StyleBoxEmpty.new()
 		empty_panel.set_content_margin_all(12)
 		dialog.add_theme_stylebox_override("panel", empty_panel)
 
-		# Put the frosted glass in a CanvasLayer behind everything so AcceptDialog's
-		# built-in layout doesn't shrink it to the text area.
 		if not dialog.has_meta("aero_glass_added"):
 			dialog.set_meta("aero_glass_added", true)
 			var bg_layer := CanvasLayer.new()
@@ -447,10 +444,24 @@ func register_window(win: Window) -> void:
 			bg_layer.add_child(glass)
 			register_panel(glass, false, 6.0)
 
-		# Register built-in dialog buttons for animated hover/press shaders
-		register_button(dialog.get_ok_button())
+		var ok_btn := dialog.get_ok_button()
+		register_button(ok_btn)
+		pad_dialog_button(ok_btn)
+
 		if dialog is ConfirmationDialog:
-			register_button((dialog as ConfirmationDialog).get_cancel_button())
+			var cancel_btn := (dialog as ConfirmationDialog).get_cancel_button()
+			register_button(cancel_btn)
+			pad_dialog_button(cancel_btn)
+
+
+func pad_dialog_button(btn: BaseButton) -> void:
+	var padded := _base_style.duplicate()
+	padded.content_margin_left = 14
+	padded.content_margin_right = 14
+	padded.content_margin_top = 6
+	padded.content_margin_bottom = 6
+	for state_name in ["normal", "hover", "pressed", "focus", "disabled"]:
+		btn.add_theme_stylebox_override(state_name, padded)
 
 
 # Call this on any TextureRect panel:
