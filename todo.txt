@@ -3,7 +3,6 @@ KNOWN BUGS:
 	
 REQUIRED FEATURES:
 	Prefrences menu (For colour theme customization)
-	Help menu showing keyboard shortcuts
 
 GENERAL IMPROVEMENTS:
 	Better utilization of top bar space, possible seperate buttons for spawning different types of primitives.
@@ -15,7 +14,7 @@ GENERAL IMPROVEMENTS:
 	Better usage of space on the left side of the scene tree UI.
 	Icons in the scene tree showing the type of primitive and colour.
 	
-	Make the aero theming on the menu bar and popup dialogs more consistant with the rest of the interface.
+	Make the aero theming on the popup dialogs look better.
 	
 	More and better quality materials.
 	
