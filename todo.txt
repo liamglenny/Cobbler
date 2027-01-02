@@ -8,8 +8,6 @@ GENERAL IMPROVEMENTS:
 	Better utilization of top bar space, possible seperate buttons for spawning different types of primitives.
 	Keyboard shortcut for toggling local space gizmo handles.
 	
-	! Rename hierarchy tree to scene tree.
-	
 	Nicer looking movement speed indicator.
 	Icons in the scene tree showing the type of primitive and colour.
 	

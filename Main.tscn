@@ -12,7 +12,7 @@
 [ext_resource type="Script" uid="uid://dlpoyl54la3t6" path="res://Scripts/UI/Buttons/undo_redo_buttons.gd" id="5_c2ibq"]
 [ext_resource type="Script" uid="uid://celrnvk4q6e7h" path="res://Scripts/UI/snap_panel.gd" id="6_j4qnp"]
 [ext_resource type="Script" uid="uid://b5fkp5y756pwe" path="res://Scripts/UI/move_speed_label.gd" id="7_fpfj3"]
-[ext_resource type="Script" uid="uid://ck18uofeohkw4" path="res://Scripts/Features/hierarchy_tree.gd" id="9_5vvyt"]
+[ext_resource type="Script" uid="uid://ck18uofeohkw4" path="res://Scripts/Features/scene_tree.gd" id="9_5vvyt"]
 [ext_resource type="Script" uid="uid://dvminwoe5ek50" path="res://Scripts/UI/inspector_panel.gd" id="10_c6i3y"]
 [ext_resource type="Script" uid="uid://b3dfd6awq3ja5" path="res://Scripts/Objects/editable_object.gd" id="10_wkp8b"]
 [ext_resource type="Script" uid="uid://c37rt0lgux76a" path="res://Scripts/UI/Aero/aero_panel.gd" id="14_sc1dx"]
