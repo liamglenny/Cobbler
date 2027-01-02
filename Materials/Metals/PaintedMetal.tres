@@ -1,0 +1,22 @@
+[gd_resource type="StandardMaterial3D" load_steps=6 format=3]
+
+[ext_resource type="Texture2D" path="res://Textures/Materials/PaintedMetal014_Color.jpg" id="1_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/PaintedMetal014_Metalness.jpg" id="2_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/PaintedMetal014_Roughness.jpg" id="3_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/PaintedMetal014_NormalGL.jpg" id="4_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/PaintedMetal014_AmbientOcclusion.jpg" id="5_tex"]
+
+[resource]
+resource_name = "PaintedMetal"
+albedo_color = Color(0.45, 0.55, 0.65, 1.0)
+albedo_texture = ExtResource("1_tex")
+metallic = 1.0
+metallic_texture = ExtResource("2_tex")
+roughness_texture = ExtResource("3_tex")
+normal_enabled = true
+normal_texture = ExtResource("4_tex")
+ao_enabled = true
+ao_texture = ExtResource("5_tex")
+metallic = 0.6
+uv1_triplanar = true
+uv1_world_triplanar = true

@@ -1,5 +1,7 @@
 KNOWN BUGS:
 	Accent colour should change the colour of all aero glass, only changes colour of selections on some UI elements.
+	
+	Errors in console when selecting a material on an object with no material selected.
 
 REQUIRED FEATURES:
 	Prefrences menu (For colour theme customization)

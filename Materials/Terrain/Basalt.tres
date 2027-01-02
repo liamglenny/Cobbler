@@ -1,0 +1,18 @@
+[gd_resource type="StandardMaterial3D" load_steps=5 format=3]
+
+[ext_resource type="Texture2D" path="res://Textures/Materials/Rock026_Color.jpg" id="1_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/Rock026_Roughness.jpg" id="2_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/Rock026_NormalGL.jpg" id="3_tex"]
+[ext_resource type="Texture2D" path="res://Textures/Materials/Rock026_AmbientOcclusion.jpg" id="4_tex"]
+
+[resource]
+resource_name = "Basalt"
+albedo_color = Color(0.24, 0.24, 0.26, 1.0)
+albedo_texture = ExtResource("1_tex")
+roughness_texture = ExtResource("2_tex")
+normal_enabled = true
+normal_texture = ExtResource("3_tex")
+ao_enabled = true
+ao_texture = ExtResource("4_tex")
+uv1_triplanar = true
+uv1_world_triplanar = true
